@@ -1,0 +1,99 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Recursive double-edge deletion for metric TSP"
+  description: >-
+    For every finite metric TSP instance with at least three vertices and every
+    feasible point of the subtour elimination LP, there exists a Hamiltonian
+    cycle whose cost is at most 14999999/10000000 times the LP objective.
+    Taking optima and then the supremum over instances with positive LP optimum
+    gives an integrality ratio of at most 3/2 − 10⁻⁷.
+  authors: ["Swati Gupta", "Mehrdad Sohrabi", "Levent Tunçel"]
+  license: "Apache-2.0"
+
+classification:
+  arxiv: ["cs.DS", "math.CO"]
+  msc2020: ["90C27", "05C45", "68W25"]
+
+sources:
+  - title: "Recursive double-edge deletion for metric TSP"
+    authors: ["Swati Gupta", "Mehrdad Sohrabi", "Levent Tunçel"]
+    type: paper
+    location: "Theorem 1.1"
+    relationship: adapts
+    note: >-
+      The Lean development establishes the tour existence and integrality
+      ratio claims at the stated factor. Section 8 of the paper treats the
+      finite-precision sampler, expected output cost and polynomial running time.
+
+related_formalizations:
+  - id: "https://github.com/mahdi-jfri/tcs-formalizations/tree/de5f8b803154097eba0df93ef1b5318edfb684fb/TSPGap"
+    relationship: builds-on
+    note: >-
+      Mahdi JafariRaviz's port of Troy Lee's TSPGap formalization supplies the
+      metric and LP definitions and supporting theorems. RecursiveTSP.Twins
+      adapts the vertex-splitting argument to preserve equal incidences.
+  - id: "https://github.com/mahdi-jfri/MetricTSPBelow3Over2"
+    relationship: other
+    note: "Consulted during development."
+
+status:
+  scope: >-
+    The proof covers real symmetric nonnegative costs satisfying the triangle
+    inequality, allowing zero distances between distinct vertices. The
+    multiplicative bound includes instances with zero LP optimum. The permutation
+    formulation expresses the LP using symmetric matrices and writes the tour
+    cost as a sum over consecutive vertices, including the return to the start.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+    - declaration: "RecursiveTSP.subtour_integrality_ratio"
+      file: "RecursiveTSP/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "RecursiveTSP.metric_tsp_tour_bound"
+      file: "RecursiveTSP/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "RecursiveTSP.metric_tsp_opt_bound"
+      file: "RecursiveTSP/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "PaperAudit.permutation_tour_bound"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: agent
+      models: ["GPT-6 Astra", "GPT-6.2", "GPT-6.3"]
+      framework: "ChatGPT and Codex"
+      tool_setup: >-
+        Lean 4.36.0 with Mathlib and TSPGap pinned in the Lake manifest.
+  notes: >-
+    The authors developed the mathematical argument with assistance from the
+    listed models. ChatGPT and Codex agents worked on the Lean formalization.
+
+fidelity:
+  divergences: >-
+    The proof keeps the split vertices through rounding and projects the tour
+    back to the original instance. It bounds the repair cost by doubling each
+    triggered reservation and analyzes the forest of cheap links by cost layers.
+    The implementation and running time of the randomized algorithm and its
+    expected output guarantee remain outside the formalized statements.
+
+review:
+  status: "agent-reviewed"
+  notes: >-
+    The verification supplement records axiom checks and a fresh replay in
+    Lean's kernel of the main results and the derived permutation statement.
+    The permutation statement follows from the pointwise tour theorem and
+    expresses the conclusion without project-specific definitions.

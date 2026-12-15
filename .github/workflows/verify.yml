@@ -1,0 +1,45 @@
+name: Verify metric TSP
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lean-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      LEAN_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check sources and exact arithmetic
+        run: |
+          python3 scripts/check_release.py
+          python3 verification/check_constants.py
+      - name: Build with the pinned Lean toolchain
+        env:
+          MATHLIB_CACHE_DIR: ${{ runner.temp }}/mathlib-downloads
+        uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: "false"
+          build: "true"
+          use-mathlib-cache: "true"
+          use-github-cache: "false"
+      - name: Free space for the proof export
+        run: |
+          cache="$RUNNER_TEMP/mathlib-downloads"
+          if [ -d "$cache" ]; then
+            find "$cache" -type f -name '*.ltar' -delete
+          fi
+          df -h "$RUNNER_TEMP"
+      - name: Check axioms and replay proofs
+        run: bash check.sh
+      - name: Compare the permutation theorem on the isolated hosted runner
+        run: lake comparator --inadvisably-no-sandbox --config comparator.json

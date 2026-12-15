@@ -1,0 +1,22 @@
+# Lean and Lake
+/.lake/
+*.olean
+*.olean.*
+*.ilean
+*.ir
+*.c.o
+# Editor and local files
+.DS_Store
+*.swp
+__pycache__/
+# LaTeX build intermediates
+*.aux
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.out
+*.synctex.gz
+*.toc
+/paper/main.log
+/build-pdf/

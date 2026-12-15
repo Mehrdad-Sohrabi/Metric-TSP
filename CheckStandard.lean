@@ -1,0 +1,9 @@
+import RecursiveTSP.Standard
+#print RecursiveTSP.boundedSubtour
+#check @RecursiveTSP.lpOpt_eq_bounded
+#check @RecursiveTSP.lpOpt_attained
+#check @RecursiveTSP.tourOpt_attained
+#check @RecursiveTSP.one_le_integralityRatio
+#check @RecursiveTSP.explicit_subtour_bound
+#check @RecursiveTSP.tour_at_lp_optimum
+#check @RecursiveTSP.bounded_subtour_ratio

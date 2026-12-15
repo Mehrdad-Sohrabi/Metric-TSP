@@ -1,0 +1,25 @@
+name = "RecursiveMetricTSP"
+version = "0.1.0"
+defaultTargets = ["RecursiveTSP", "Solution"]
+
+[[require]]
+name = "TCSFormalizations"
+git = "https://github.com/mahdi-jfri/tcs-formalizations"
+rev = "de5f8b803154097eba0df93ef1b5318edfb684fb"
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+
+[[lean_lib]]
+name = "RecursiveTSP"
+allowNonModules = true
+
+[[lean_lib]]
+name = "Solution"
+allowNonModules = true
+
+[[lean_lib]]
+name = "Challenge"
+allowNonModules = true

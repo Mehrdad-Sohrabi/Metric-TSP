@@ -1,0 +1,3355 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,enumitem}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usetikzlibrary{positioning,calc,shapes.geometric}
+% Common drawing conventions for the examples in the text.
+\usetikzlibrary{decorations.pathreplacing}
+\definecolor{tspInk}{RGB}{30,46,64}
+\definecolor{tspBlue}{RGB}{37,88,150}
+\definecolor{tspGreen}{RGB}{0,105,94}
+\definecolor{tspRed}{RGB}{168,44,53}
+\tikzset{
+  tsp diagram/.style={x=1cm,y=1cm,font=\small,line cap=round,line join=round},
+  tsp vertex/.style={circle,draw=tspInk,line width=.68pt,fill=white,
+    minimum size=5.7mm,inner sep=.5pt,outer sep=0pt},
+  tsp root/.style={tsp vertex,draw=tspBlue,fill=tspBlue!10},
+  tsp region/.style={rounded corners=6pt,draw=tspInk!60,
+    line width=.65pt,fill=tspInk!3},
+  tsp child/.style={rounded corners=5pt,draw=tspBlue!82,
+    line width=.72pt,fill=tspBlue!9},
+  tsp edge/.style={draw=tspInk,line width=.95pt},
+  tsp reserved/.style={draw=tspRed,line width=1.45pt,dash pattern=on .2pt off 2.5pt},
+  tsp join/.style={draw=tspGreen,line width=1.18pt,dash pattern=on 4pt off 2.4pt},
+  tsp added/.style={draw=tspBlue,line width=1.65pt},
+  tsp panel/.style={font=\small,inner sep=1pt,anchor=north},
+  tsp label/.style={inner sep=1pt,font=\small}
+}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{fact}[theorem]{Fact}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\eps}{\varepsilon}
+\newcommand{\odd}{\operatorname{odd}}
+\newcommand{\EE}{\mathbb{E}}
+\newcommand{\PP}{\operatorname{Pr}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\dtv}{d_{\mathrm{TV}}}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cN}{\mathcal{N}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cC}{\mathcal{C}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\pos}[1]{\bigl(#1\bigr)_+}
+\newcommand{\sA}{\mathsf{A}}
+\newcommand{\sB}{\mathsf{B}}
+\newcommand{\sE}{\mathsf{E}}
+\newcommand{\Go}{G^{\circ}}
+\DeclareMathOperator{\degbl}{deg_{bl}}
+
+\title[Double-edge deletion for metric TSP]{Recursive double-edge deletion for metric TSP}
+
+\author{Swati Gupta}
+\thanks{\textsc{MIT Sloan School of Management.}}
+
+\author{Mehrdad Sohrabi}
+\thanks{\textsc{Department of Combinatorics and Optimization, Faculty of Mathematics,
+University of Waterloo, Ontario, Canada. Research of this author was supported in
+part by a Discovery Grant from NSERC}}
+
+\author{Levent Tun\c{c}el}
+\thanks{\textsc{Department of Combinatorics and Optimization, Faculty of Mathematics,
+University of Waterloo, Ontario, Canada. Research of this author was supported in
+part by a Discovery Grant from NSERC}}
+\thanks{\textit{E-mail addresses}\textup{:} \texttt{swatig@mit.edu},
+\texttt{mehrdad.sohrabi@uwaterloo.ca}, \texttt{levent.tuncel@uwaterloo.ca}.}
+
+\date{}
+\hypersetup{
+  pdftitle={Recursive double-edge deletion for metric TSP},
+  pdfauthor={Swati Gupta, Mehrdad Sohrabi, and Levent Tun\c{c}el}
+}
+
+\begin{document}
+
+\begin{abstract}
+We give a randomized polynomial-time algorithm for metric TSP that returns a tour of expected cost at most
+$\frac32-10^{-7}$ times the value of the subtour relaxation. This improves the bound $\frac32-\eps$ of Karlin,
+Klein, and Oveis Gharan (KKO), where $\eps>10^{-36}$, and its refinements to $\eps\approx10^{-34}$ by Gurvits, Klein, and Leake
+and to $\eps>2.05522\cdot10^{-30}$ by Song. It also shows that the integrality gap of the subtour LP is at most $\frac32-10^{-7}$. We note that our algorithm differs from that of KKO. Our starting
+point is that a tree edge which is doubled by parity correction can be deleted altogether, provided that the
+graph stays connected. We set such edges aside \emph{before} the join is found, and pay for every failed
+deletion in advance, by raising the prices of forbidden edges of small total LP mass in the join problem. To find
+enough deletions we group the edges by price, following the components formed by Kruskal's algorithm, and we
+attempt deletions in two ways: (i) at pieces with a single link of a maximum-entropy tree leaving their
+region, and (ii) on a second tree built by recursive removal of pairs of pieces. When neither attempt saves
+enough, we show that almost all of the cost lies on pairs of sibling pieces joined by nearly one unit of LP
+mass, and for such instances we bound the cost of an ordinary minimum join on the maximum-entropy tree
+directly.\footnotemark
+\end{abstract}
+
+\maketitle
+\setcounter{footnote}{1}\footnotetext{This is a working paper. We are revising the exposition for clarity.}
+\section{Introduction}\label{sec:intro}
+
+For metric TSP, the approximation ratio $3/2$ of Christofides~\cite{Chr76} and Serdyukov~\cite{Ser78} was
+improved only recently, to $3/2-\eps$ for some $\eps>10^{-36}$, by Karlin, Klein, and Oveis
+Gharan~\cite{KKOG21}. Gurvits, Klein, and Leake~\cite{GKL24} increased $\eps$ to about $10^{-34}$. In his September 2, 2026 preprint,
+Song~\cite{Song26} obtained $\eps>2.05522\cdot10^{-30}$. We improve this to $\eps=10^{-7}$ with a different algorithm. In metric TSP, the input is a complete undirected graph $(V,E)$ with
+nonnegative edge costs $c$ that satisfy the triangle inequality, and the goal is to find a Hamiltonian circuit
+of minimum cost. Equivalently, we want a connected spanning Eulerian multigraph of minimum cost, since an
+Euler walk can be shortcut to a Hamiltonian circuit without increasing the cost. Let $\mathrm{SubtourLP}(c)$
+denote the optimal value of the subtour relaxation:
+\begin{equation}\label{eq:subtour}
+\mathrm{SubtourLP}(c):=\min\Bigl\{c(x)\,:\,x\in\mathbb{R}^{E}_{+},\ \ x(\delta(v))=2\ \ \forall v\in V,\ \
+x(\delta(S))\ge2\ \ \forall\,\emptyset\ne S\subsetneq V\Bigr\}.
+\end{equation}
+Here, $\delta(S)$ is the set of edges with exactly one endpoint in $S$, $x(F):=\sum_{e\in F}x_e$ and
+$c(x):=\sum_e c_ex_e$. For a multigraph $G$, we write $c(G)$ for the sum of the costs
+of its edges, counted with multiplicity. The relaxation~\eqref{eq:subtour} is the subtour relaxation of Dantzig, Fulkerson, and
+Johnson~\cite{DFJ54}, whose optimal value equals the Held--Karp bound~\cite{HK70}. For background on the TSP
+we refer to the books~\cite{LLRKS85,Coo12}, and for approximation algorithms to the monograph of Traub and
+Vygen~\cite{TV24}.
+
+Wolsey~\cite{Wol80} and, independently, Cunningham~\cite{Cun86} showed that the tour of Christofides and
+Serdyukov has cost at most $3/2$ times the value of the subtour relaxation; see also Shmoys and
+Williamson~\cite{SW90}. The $4/3$ conjecture, stated by Goemans~\cite[Conjecture~1]{Goe95}, asserts that the
+integrality gap of~\eqref{eq:subtour} is $4/3$; see also~\cite{Wil90}. The bound $3/2-\eps$ on the integrality
+gap was obtained by Karlin, Klein, and Oveis Gharan~\cite{KKOG22}, who also derandomized their
+algorithm~\cite{KKOG23}. Their randomized algorithm uses maximum-entropy rounding, as in the work of
+Oveis Gharan, Saberi, and Singh~\cite{OGSS11} on graphic TSP. After splitting a vertex, it samples a spanning
+tree with marginals approximating the split subtour solution and adds a minimum-cost join on the odd-degree
+vertices of the tree. For instances with a half-integral optimal solution, ratios below $3/2$ are
+known~\cite{KKOG20,GLL+24,KT25}. On the hardness side, metric TSP is NP-hard to approximate within
+$123/122$~\cite{KLS15}.
+
+The Christofides--Serdyukov and maximum-entropy algorithms keep every tree edge during parity
+correction. For graphic TSP, M\"omke and Svensson~\cite{MS11} showed that it pays to allow edges to be
+deleted as well as doubled, and Seb\H{o} and Vygen~\cite{SV14} obtained the ratio $7/5$. In~\cite{GST26} the
+ratio for graphic TSP was improved to $89/64$ by optimizing parity correction, deletions together over a
+join polytope, and by restoring connectivity with doubled edges when deletions disconnect the graph. The
+present paper brings deletions and reconnections to metric TSP.
+
+Our approach is as follows. Suppose that parity correction doubles a tree edge. Deleting both copies keeps all
+degrees even, and saves twice the cost of the edge compared with keeping them, but the remaining graph may be
+disconnected. We decide which edges to try to delete \emph{before} the join is found:
+\begin{enumerate}[label=(\roman*)]
+\item We set a tree edge aside and correct parity on the remaining forest. If the join reconnects the two
+pieces, we have saved the cost of the edge; if it fails, we put back two copies. We show that all failures can
+be paid for in advance by raising the prices, in the join problem, of a set of \emph{forbidden} edges of small
+LP mass (Lemma~\ref{lem:pricing}). The same calculation works for many edges at once, provided that we can
+prove connectivity after all the deletions together.
+\item To compare the total saving with the cost of the LP solution when costs vary, we group the edges by
+price, following the components formed by Kruskal's algorithm. At price $s$, a deletion earns a multiple of
+$s$.
+\item We attempt deletions in two ways. The first uses pieces with exactly one sampled edge leaving their
+region, whose presence gives the right parity for a deletion. The second builds a new spanning tree by
+recursively removing pairs of pieces.
+\item When neither construction saves enough, almost all of the cost is accounted for by pairs of sibling
+pieces that carry nearly one unit of LP mass between them. In this case we analyze the maximum-entropy tree
+and ordinary minimum join of Karlin, Klein, and Oveis Gharan~\cite{KKOG21,KKOG22} directly.
+\end{enumerate}
+
+Our key result is the following.
+
+\begin{theorem}\label{thm:main}
+Let $(V,c)$ be a complete undirected metric with $|V|\ge3$ and rational costs, and let $x$ be a rational
+feasible solution of~\eqref{eq:subtour}, with $L=c(x)$. The randomized algorithm of Section~\ref{sec:algorithm}
+returns a tour in polynomial time with expected cost at most
+\[
+\bigl(\tfrac32-10^{-7}\bigr)L .
+\]
+In particular, with an optimal solution $x$, this is a randomized
+$\bigl(\frac32-10^{-7}\bigr)$-approximation algorithm for metric TSP. Moreover, for every metric with real
+costs and every feasible solution $x$ of~\eqref{eq:subtour} there is a tour of cost at most
+$\bigl(\frac32-10^{-7}\bigr)c(x)$, so the integrality gap of the subtour relaxation~\eqref{eq:subtour} is at
+most $\frac32-10^{-7}$.
+\end{theorem}
+
+Table~\ref{tab:results} compares our result with the earlier bounds.
+We next give an overview of our techniques.
+
+\begin{table}[ht]
+\centering
+\caption{Bounds of the form $\frac32-\eps$ for metric TSP, with respect to the subtour
+relaxation.}\label{tab:results}
+\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Reference & $\eps$ & Algorithm\\
+\midrule
+Christofides~\cite{Chr76}, Serdyukov~\cite{Ser78}; see~\cite{Wol80,Cun86,SW90} & $0$ & deterministic\\
+Karlin, Klein, Oveis Gharan~\cite{KKOG21,KKOG22} & $>10^{-36}$ & randomized\\
+Karlin, Klein, Oveis Gharan~\cite{KKOG23} & $>10^{-36}$ & deterministic\\
+Gurvits, Klein, Leake~\cite{GKL24} & $\approx10^{-34}$ & randomized\\
+Song~\cite{Song26} & $>2.05522\cdot10^{-30}$ & randomized\\
+This paper & $10^{-7}$ & randomized\\
+\bottomrule
+\end{tabular*}\end{table}
+
+\section{An Overview of Our Techniques}\label{sec:overview}
+
+We first explain why a doubled edge should be removed before the join is found, then where the savings come
+from, and finally which of the tours computed by the algorithm gives the bound.
+
+\subsection{Removing a double edge before finding the join}\label{sec:ov-pricing}
+The usual tree-and-join bound spends at most $L$ on a spanning tree and at most $L/2$ on correcting its odd
+degrees. We use the correction to help with connectivity as well: if a join edge reconnects the two sides of a
+deleted tree edge, we save the cost of that edge. The challenge is to arrange many such deletions so that they
+work together.
+
+Let $T$ be a spanning tree and let $e\in E(T)$. If an $\odd(T)$-join
+$J'$ contains $e$, then deleting both copies of $e$ from $T+J'$
+preserves the parity of every vertex. Note that $J'\setminus\{e\}$
+is an $\odd(T-e)$-join. This suggests that we can first delete $e$
+from $T$ and then find an $\odd(T-e)$-join $J$, provided that we can
+ensure the connectivity of $(T-e)+J$.
+
+Let $A_1$ and $A_2$ be the vertex sets of the two components of
+$F:=T-e$. We would like $J$ to contain an edge between $A_1$ and
+$A_2$. Suppose we can find a set $U\subsetneq A_1$ such that
+$|\delta_F(U)|$ is odd. Then every $\odd(F)$-join must contain at
+least one edge in $\delta(U)$. We partition $\delta(U)$ into two sets,
+\[
+S_e:=E(U,A_2) \qquad\text{and}\qquad B_e:=E(U,A_1\setminus U).
+\]
+If $J$ contains an edge in $S_e$, then $F+J$ is connected. If $F+J$
+is disconnected, then $J$ must contain an edge in $B_e$, and we can
+restore connectivity by adding two copies of $e$. In this sense,
+we view $J\cap B_e\ne\emptyset$ as the ``bad'' event for $e$.
+For example, in Figure~\ref{fig:join-test}, $\delta_F(U)=\{bc\}$.
+The join in~$(a)$ crosses $\delta(U)$ at $ad\in S_e$, whereas
+the join in~$(b)$ crosses it at $ac\in B_e$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[tsp diagram]
+\foreach \j/\offset in {1/0,2/7.0}{
+  \begin{scope}[xshift=\offset cm]
+    \draw[tsp region] (-.84,-1.40) rectangle (1.25,1.52);
+    \draw[tsp region] (2.35,-1.40) rectangle (4.44,1.52);
+    \draw[tsp child] (-.46,-.41) rectangle (.83,1.34);
+    \node[tsp label,text=tspBlue] at (.55,.47) {$U$};
+    \node[tsp label] at (0,1.80) {$A_1$};
+    \node[tsp label] at (3.60,1.80) {$A_2$};
+    \foreach \q/\x/\y in {a/0/.95,b/0/0,c/0/-.95,d/3.60/.95,f/3.60/0,g/3.60/-.95}{
+      \node[tsp vertex] (\q) at (\x,\y) {$\q$};
+    }
+    \draw[tsp edge] (a)--(b) (b)--(c) (d)--(f) (f)--(g);
+    \draw[tsp reserved] (b)--node[above=1pt,text=tspRed] {$e$} (f);
+    \ifnum\j=1
+      \draw[tsp join] (a)--(d) (c)--(g);
+      \node[tsp panel] at (1.80,-1.63) {$(a)$ \ $J=\{ad,cg\}$};
+    \else
+      \draw[tsp join] (a.west) .. controls (-.86,.85) and (-.86,-.85) .. (c.west);
+      \draw[tsp join] (d.east) .. controls (4.46,.85) and (4.46,-.85) .. (g.east);
+      \node[tsp panel] at (1.80,-1.63) {$(b)$ \ $J=\{ac,dg\}$};
+    \fi
+  \end{scope}
+}
+\end{tikzpicture}
+\caption{Two $\odd(F)$-joins for the same forest $F$ (solid edges).
+Here $U=\{a,b\}$ and $e=bf$ (dotted) has been set aside.
+The dashed join in~$(a)$ reconnects $F$. In~$(b)$ we can restore
+connectivity by adding two copies of $e$.}
+\label{fig:join-test}
+\end{figure}
+
+We incorporate the cost of this possible reconnection into the
+objective function of the join problem by increasing the cost of
+each edge in $B_e$ by $2c_e$. Let $c'$ denote the resulting cost
+function, and let $J$ be a minimum-cost $\odd(F)$-join with respect
+to $c'$. Since $x/2$ is feasible in the dominant of the
+$\odd(F)$-join polytope, we obtain a tour of cost at most
+\[
+c(F)+c'(J)
+\le c(T)-c_e+c'(x/2)
+= c(T)+\frac{L}{2}-c_e\bigl(1-x(B_e)\bigr).
+\]
+Thus, whenever $x(B_e)<1$, we save $c_e(1-x(B_e))$ with respect to
+the usual bound of $c(T)+L/2$.
+
+The main difficulty is to identify a sufficiently large collection
+of edges for which we can apply this argument simultaneously, while
+ensuring that the resulting multigraph is connected. We formalize
+this argument in Lemma~\ref{lem:pricing}.
+
+\subsection{Where the savings are found}\label{sec:ov-savings}
+As we saw in the previous subsection, even if we can delete a constant
+fraction of the edges of a spanning tree, the total cost of these
+edges may be arbitrarily small compared to $L$. To address this issue,
+we use the hierarchy of connected components obtained by running
+Kruskal's algorithm. We group edges of similar costs into intervals
+and consider the new components formed during each interval.
+We call such a component a \emph{region}, and the components
+that merge to form it its \emph{children}. This allows us to compare
+the savings obtained in different regions with the cost of a minimum
+spanning tree.
+
+Furthermore, we may assume that the cost of a minimum spanning tree
+is close to $L$, as otherwise Christofides' algorithm already gives
+the desired approximation guarantee. We show that this assumption
+also implies that, in a weighted sense, most of the subtour cut
+inequalities corresponding to the regions are nearly tight.
+
+We use this hierarchy in two different ways.
+
+\emph{Deletions using the sampled tree.}
+Consider a region $P$ and a child $U$ of $P$ with exactly one sampled
+edge between $U$ and $V\setminus P$. To illustrate the idea, suppose
+that $U$ and $P\setminus U$ each induce a connected subgraph of the
+sample and that a single sampled edge $e$ joins them. After deleting
+$e$, the cut corresponding to $U$ is odd. Since any join edge between
+$U$ and $P\setminus U$ restores connectivity within $P$, we can take
+$B_e:=E(U,V\setminus P)$. In Section~\ref{sec:exterior}, we show how
+to extend this argument to several regions simultaneously.
+
+\emph{Deletions using recursive removal.}
+In our second construction, we build a spanning tree in a way that
+allows us to control the parity of the cuts corresponding to the
+children of a region. Consider the graph on these children formed by
+the edges in the corresponding cost interval. We recursively remove
+pairs of adjacent vertices $U,V'$ for which some component $C_0$
+of the remaining graph is adjacent to both. We show how to construct
+the tree and choose an edge $e$ to delete so that the cut corresponding
+to $U$ is odd and any join edge between $U$ and $C_0$ reconnects
+$U$, $V'$ and $C_0$. Thus, we can take
+$B_e:=\delta(U)\setminus E(U,C_0)$, where we identify $C_0$ with the
+union of the children it contains. We give the details in Section~\ref{sec:removal}.
+
+\subsection{The near-integral case}\label{sec:ov-certificate}
+If neither of the two constructions gives the desired saving, we show
+that almost all of the cost of the subtour solution is contributed
+by edges between certain pairs of children of a common region
+(Proposition~\ref{prop:bundles}). For each such pair $A,B$, the
+subtour cut inequalities corresponding to $A$, $B$, and $A\cup B$
+are nearly tight. In particular, $x(E(A,B))$ is close to one,
+although the $x$-value of each individual edge in $E(A,B)$ may be
+arbitrarily small. We call the set of edges $E(A,B)$ a \emph{bundle}.
+
+In this case, we analyze the cost of the parity correction in the
+maximum-entropy algorithm of Karlin, Klein, and Oveis
+Gharan~\cite{KKOG21,KKOG22}. For each bundle, we identify two
+nearly tight cuts separating $A$ and $B$ and show, using a variant
+of their exterior-pair argument (Lemma~\ref{lem:pair}), that with
+constant probability the sampled tree crosses both cuts an even
+number of times. This allows us to decrease the values of $x/2$
+on the edges of the bundle. The main difficulty is that this
+decrease may violate other odd-cut inequalities. We use an
+independently sampled tree to bound the resulting loss and obtain
+the desired bound on the expected cost of a minimum join
+(Lemma~\ref{lem:certificate}).
+
+\subsection{Which tour gives the bound}\label{sec:ov-which}
+Put $\eps=1.00001\cdot10^{-7}$, before sampling error. If the minimum spanning tree costs at most
+$(1-\eps)L$, its tour suffices. Otherwise we try the two deletion rules and the ordinary sampled tour. If both
+rules save less than $\eps L$ in expectation under exact sampling, the sibling pairs certify a saving of at
+least $1.01\cdot10^{-7}L$ on the ordinary tour. We always return the cheapest tour we find.
+
+\subsection{Outline}\label{sec:ov-outline}
+Section~\ref{sec:algorithm} proves the pricing lemma, describes the sampled graph and states the algorithm.
+Section~\ref{sec:exterior} sets up the price hierarchy and analyzes the deletions at exterior links, and
+Section~\ref{sec:removal} analyzes recursive removal. Section~\ref{sec:bundles} states that failure of both
+constructions gives a near-integral certificate, and Section~\ref{sec:certificate} states the bound on the
+ordinary join in the presence of a certificate. Section~\ref{sec:precision} deals with sampling precision and
+running time and completes the proof of Theorem~\ref{thm:main}. We prove
+Proposition~\ref{prop:bundles} in Appendix~\ref{app:bundles},
+Lemma~\ref{lem:certificate} in Appendix~\ref{app:certificate} and
+Lemma~\ref{lem:pair} in Appendix~\ref{app:pair}.
+
+%% ---------- begin s3-algorithm.tex ----------
+\section{The algorithm}\label{sec:algorithm}
+
+Let $x$ be a feasible subtour solution on a complete undirected metric $(V,c)$ with $|V|\ge3$. Thus $x\ge0$,
+$x(\delta(v))=2$ for every vertex and $x(\delta(S))\ge2$ for every nonempty proper shore $S$. Distinct vertices
+may have distance zero. The cut on the two endpoints of an edge $e$ implies $x_e\le1$. Put
+$L=c(x)=\sum_ec_ex_e$. If $L=0$, the support contains a free spanning tree which we can double. Otherwise we
+scale costs to $L=1$. Write $M$ for the cost of a minimum spanning tree (MST) and $\Delta=1-M$. The vector
+$(1-1/|V|)x$ belongs to the spanning-tree polytope, so $M\le1-1/|V|$. We measure all savings from $3/2$.
+
+\subsection{Pricing a failed deletion}\label{sec:pricing}
+
+We now generalize the argument of Section~\ref{sec:ov-pricing} to
+the simultaneous deletion of several edges. For a multigraph $G$,
+let $\odd(G)$ denote the set of odd-degree vertices of $G$. For
+$Q\subseteq V$ of even cardinality, a \emph{$Q$-join} is a set
+$J\subseteq E$ such that $\odd(J)=Q$.
+
+Throughout the paper, we take copies of edges and contract subsets
+of vertices. To keep track of the original costs and subtour values,
+we call $f\in E$ the \emph{label} of each of its copies. Each copy
+retains its label under contractions. If $e$ is a copy of $f$, we
+write $c_e:=c_f$.
+
+Let $G$ be a connected spanning multigraph on $V$ and let $D$ be a
+set of edge copies of $G$ that we would like to delete. We call these
+copies \emph{reserved} and put $F:=G-D$. Since $G+D=F+2D$, any
+$\odd(F)$-join also corrects the parity of $G+D$. Thus, we can
+equivalently double each edge in $D$, add the join, and then delete
+both copies of each doubled edge. The following lemma shows how to
+account for the cost of restoring connectivity when choosing the join.
+
+\begin{lemma}[Pricing]\label{lem:pricing}
+For each $e\in D$, let $B_e\subseteq E$ be a set of \emph{forbidden
+labels} associated with $e$. Given an $\odd(F)$-join $J$, let
+\[
+D(J):=\{e\in D:J\cap B_e\ne\emptyset\}.
+\]
+Suppose that $F+J+2D(J)$ is connected for every $\odd(F)$-join $J$.
+Then we can find a tour of cost at most
+\[
+c(G)+\frac12-\sum_{e\in D}c_e\bigl(1-x(B_e)\bigr)
+\]
+in polynomial time.
+\end{lemma}
+
+\begin{proof}
+For each $f\in E$, set
+\[
+c'_f:=c_f+2\sum_{\substack{e\in D\\ f\in B_e}}c_e
+\]
+and let $J$ be a minimum-cost $\odd(F)$-join with respect to $c'$.
+The increase in the cost of $J$ satisfies
+\[
+c'(J)-c(J)
+=2\sum_{e\in D}c_e\,|J\cap B_e|
+\ge 2\sum_{e\in D(J)}c_e .
+\]
+Thus, the increase covers the cost of adding two copies of each
+edge in $D(J)$, even when the sets $B_e$ overlap.
+
+We contract each component of $F+J$ in the complete graph on $V$
+and compute a minimum spanning tree of the resulting multigraph
+with respect to $c$.
+By assumption, the edges in $D(J)$ connect these components, so the
+tree costs at most $\sum_{e\in D(J)}c_e$. Adding two copies of each
+tree edge to $F+J$ gives a connected spanning Eulerian multigraph
+of cost at most $c(F)+c'(J)$.
+
+Since $x/2$ satisfies all the odd-cut inequalities for an
+$\odd(F)$-join, the theorem of Edmonds and Johnson~\cite{EJ73} gives
+$c'(J)\le c'(x/2)$. Reversing the order of summation, we obtain
+\[
+\begin{aligned}
+c(F)+c'(J)
+&\le c(G)-\sum_{e\in D}c_e+\frac12 c(x)
+       +\sum_{e\in D}c_e\,x(B_e)\\
+&=c(G)+\frac12-\sum_{e\in D}c_e\bigl(1-x(B_e)\bigr),
+\end{aligned}
+\]
+where the last equality uses $c(x)=1$. We can compute $J$ in
+polynomial time using shortest paths and minimum-cost perfect
+matching, since $c'$ is nonnegative. We shortcut an Euler circuit
+with respect to the original metric $c$.
+\end{proof}
+
+We next discuss how to construct the sets $B_e$ satisfying the
+hypothesis of Lemma~\ref{lem:pricing}. Recall that in
+Section~\ref{sec:ov-pricing}, we identified a set $U$ such that
+$|\delta_F(U)|$ is odd and partitioned $\delta(U)$ into two sets
+$S_e$ and $B_e$, where any edge in $S_e$ could be used to reconnect
+the two components of $F$.
+
+We follow the same idea for multiple deletions. For each $e\in D$,
+we identify a set $U_e\subsetneq V$ such that $|\delta_F(U_e)|$
+is odd. We call $U_e$ the \emph{test shore} associated with $e$.
+We would like to identify a set $S_e\subseteq\delta(U_e)$ of
+\emph{allowed} edges that can be used in place of $e$ to maintain
+connectivity. We then set
+\[
+B_e:=\delta(U_e)\setminus S_e.
+\]
+Since $\odd(J)=\odd(F)$, every $\odd(F)$-join $J$ satisfies
+\[
+|J\cap\delta(U_e)|\equiv|\delta_F(U_e)|\equiv 1\pmod 2.
+\]
+In particular, if $e\notin D(J)$, then $J$ must contain at least
+one edge in $S_e$. Thus, for each $e\in D$, either we can add back
+two copies of $e$ at a cost already accounted for in the modified
+objective function, or $J$ contains an edge in $S_e$.
+
+The main difficulty is to choose the sets $U_e$ and $S_e$ so
+that these replacements preserve connectivity when performed
+simultaneously, while keeping $x(B_e)$ sufficiently small.
+Indeed, if $x(B_e)\le 1-\gamma_e$, then the contribution of $e$
+to the saving in Lemma~\ref{lem:pricing} is at least $\gamma_e c_e$.
+We give two different constructions of such sets in
+Sections~\ref{sec:exterior} and~\ref{sec:removal}.
+
+\subsection{One sampled graph for both arguments}\label{sec:sample}
+For disjoint sets write $x(A,B)=x(E(A,B))$, and for any nonempty $U$ put
+\[
+e(U)=x(\delta(U))-2 ,
+\]
+the \emph{excess} of $U$. Write $E(U)$ for the labels within $U$.
+
+Following Karlin, Klein, and Oveis Gharan~\cite{KKOG21,KKOG23},
+we choose an arbitrary vertex $r\in V$ and split it into two
+vertices $r_0$ and $r_1$. For each edge $rv\in\delta(r)$, we
+replace $rv$ by two edges $r_0v$ and $r_1v$, each of cost $c_{rv}$,
+and set
+\[
+x_{r_0v}=x_{r_1v}:=\frac{x_{rv}}{2}.
+\]
+We keep the remaining edges and their corresponding $x$-values
+unchanged. We would like to sample a spanning tree of the resulting
+graph from the maximum-entropy distribution with marginals given
+by $x$.
+
+Note that since $x(\delta(r))=2$ in the original graph, the
+expected degree of each of $r_0$ and $r_1$ in the sampled tree
+is one. Thus, both $r_0$ and $r_1$ are leaves with probability
+one. In particular, the restriction of the sampled tree to
+$V\setminus\{r\}$ is itself a spanning tree of $V\setminus\{r\}$.
+
+To see that such a distribution exists, note that
+$x(E(V\setminus\{r\}))=|V|-2$ and
+\[
+x(E(U))=|U|-1-\frac{e(U)}{2}\le |U|-1
+\qquad
+(\emptyset\ne U\subseteq V\setminus\{r\}).
+\]
+Thus, the restriction of $x$ to $E(V\setminus\{r\})$ belongs
+to the spanning tree polytope. We first sample a spanning tree
+on $V\setminus\{r\}$ from the maximum-entropy distribution with
+these marginals. We then independently connect each of $r_0$ and
+$r_1$ to a vertex $v\in V\setminus\{r\}$ with probability
+$x_{rv}/2$. Since independence maximizes the joint entropy for
+fixed marginal distributions, this gives the desired
+maximum-entropy distribution on the split graph.
+
+Identifying $r_0$ and $r_1$ with $r$, we obtain a connected
+spanning multigraph $T$ with $|V|$ edges. Note that $T$ may
+contain two copies of an edge incident to $r$. Figure~\ref{fig:split-root}
+illustrates the sampling procedure on six vertices. Since the
+expected multiplicity of each edge $e\in E$ is $x_e$, we have
+\[
+\EE[c(T)]=\sum_{e\in E}c_ex_e=c(x)=1.
+\]
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[tsp diagram]
+\foreach \j/\offset in {1/0,2/5.05,3/10.10}{
+  \begin{scope}[xshift=\offset cm]
+    \foreach \q/\x/\y in {z/0/.63,u/1.22/.63,v/1.22/-.63,a/2.60/.63,b/2.60/-.63}{
+      \node[tsp vertex] (\q) at (\x,\y) {$\q$};
+    }
+    \draw[tsp edge] (z)--(u) (u)--(a) (a)--(v) (v)--(b);
+    \ifnum\j=1
+      \node[tsp panel] at (1.30,-1.17) {$(a)$ \ Tree on $V\setminus\{r\}$};
+    \else
+      \ifnum\j=2
+        \node[tsp root] (r0) at (3.84,.63) {$r_0$};
+        \node[tsp root] (r1) at (3.84,-.63) {$r_1$};
+        \draw[tsp added] (a)--(r0) (b)--(r1);
+        \node[tsp panel] at (1.92,-1.17) {$(b)$ \ Attach $r_0$ and $r_1$};
+      \else
+        \node[tsp root] (r) at (3.84,0) {$r$};
+        \draw[tsp added] (a)--(r) (b)--(r);
+        \node[tsp panel] at (1.92,-1.17) {$(c)$ \ The multigraph $T$};
+      \fi
+    \fi
+  \end{scope}
+}
+\end{tikzpicture}
+\caption{In this sample, $r_0$ attaches to $a$ and $r_1$ to $b$.
+Identifying the two leaves creates the cycle $r,a,v,b,r$ in $T$
+and leaves the tree on $V\setminus\{r\}$ unchanged.}
+\label{fig:split-root}
+\end{figure}
+
+Throughout the paper, when computing probabilities, we distinguish
+between the two copies $r_0v$ and $r_1v$ of an edge $rv$ and use
+$x$ to denote the corresponding marginals on the split graph.
+When computing a minimum-cost join, we work with the original
+edge set $E$.
+
+We next recall some properties of maximum-entropy spanning tree
+distributions that we use in our analysis. Let $\mathcal{T}$
+denote the set of spanning trees of a connected graph. Given
+positive edge weights $w$, consider the product-weighted distribution that assigns
+to each $T'\in\mathcal{T}$ probability
+\[
+\PP(T')=
+\frac{\prod_{e\in T'}w_e}
+{\displaystyle\sum_{T''\in\mathcal{T}}\prod_{e\in T''}w_e}.
+\]
+This distribution maximizes entropy among all spanning tree
+distributions with the same edge marginals. Conversely, every
+maximum-entropy spanning tree distribution admits such a
+representation when its marginals lie in the relative interior
+of the spanning tree polytope. For boundary marginals, we obtain
+the distribution as a limit by mixing the prescribed marginals
+with a vanishing fraction of the uniform spanning tree marginals.
+
+A useful property of these distributions is that they are
+strongly Rayleigh~\cite[Section~2.4]{KKOG21}. In the following
+two facts, $T$ denotes the sampled tree before identifying $r_0$
+and $r_1$, and we condition only on events of positive probability.
+
+\begin{fact}[Negative correlation and counts]\label{fact:counts}
+The edge indicators of $T$ are negatively correlated. Furthermore,
+for any fixed set of labels $A$, the random variable
+$N(A):=|T\cap A|$ has the same distribution as a sum of
+independent Bernoulli random variables. In particular, if
+$\EE[N(A)]=b\le1$, then by~\cite[Lemma~2.21]{KKOG21},
+\[
+\PP(N(A)=1)\ge be^{-b}.
+\]
+These properties also hold after fixing the indicators of any
+subset of edges and for the internal and contracted trees in
+Fact~\ref{fact:inside}, with $b$ denoting the corresponding mean.
+\end{fact}
+
+\begin{fact}[Trees inside sets]\label{fact:inside}
+Let $\emptyset\ne Q\subseteq V\setminus\{r\}$. Then
+\[
+\PP(T[Q]\text{ is a tree})\ge 1-\frac{e(Q)}{2}.
+\]
+Conditioned on $T[Q]$ being a tree, the tree induced by $Q$ and
+the tree obtained by contracting $Q$ are independent.
+
+Furthermore, let $y_f:=\PP(f\in T\mid T[Q]\text{ is a tree})$
+denote the conditional marginal probability of each edge $f$.
+Then
+\[
+y_f\ge x_f \quad\text{for every } f\in E(Q),
+\qquad
+y_f\le x_f \quad\text{for every } f\notin E(Q).
+\]
+Moreover, we have
+\[
+\sum_{f\in E(Q)}(y_f-x_f)
+=\sum_{f\notin E(Q)}(x_f-y_f)
+=\frac{e(Q)}{2}.
+\]
+In particular, for every nonempty $U\subseteq Q$,
+\[
+\PP(T[U]\text{ is disconnected}\mid T[Q]\text{ is a tree})
+\le |U|-1-x(E(U))=\frac{e(U)}{2}.
+\]
+
+Finally, let $A,B\subseteq V\setminus\{r\}$ be two nonempty
+disjoint sets. Conditioned on $T[A]$, $T[B]$, and $T[A\cup B]$
+all being trees, there is exactly one edge of $T$ between $A$
+and $B$, and its choice is independent of $T\setminus E(A,B)$.
+\end{fact}
+
+For the above properties, see~\cite[Sections~2.4 and~2.5,
+in particular Facts~2.8, 2.11 and~2.12]{KKOG21}. The bounds
+in terms of the excess follow by noting that $|Q|-1-N(E(Q))$
+is a nonnegative integer with expectation $e(Q)/2$.
+
+\subsection{What the algorithm computes}\label{sec:computes}
+
+We first apply the Christofides--Serdyukov algorithm. Let $T_0$
+be a minimum spanning tree and let $J_0$ be a minimum-cost
+$\odd(T_0)$-join. Since $x/2$ is feasible in the dominant of the
+$\odd(T_0)$-join polytope, the resulting tour $\mathcal{T}_0$
+has cost at most
+\[
+c(T_0)+c(J_0)\le M+\frac12=\frac32-\Delta.
+\]
+Thus, if $\Delta\ge\eps$, we already have the desired approximation
+guarantee and return $\mathcal{T}_0$.
+
+Otherwise, we construct three additional tours as follows.
+\begin{enumerate}[label=(\arabic*)]
+\item We sample $T$ as in Section~\ref{sec:sample} and add a
+minimum-cost $\odd(T)$-join to $T$ to obtain $\mathcal{T}_1$.
+\item Using the same sample $T$, we construct a multigraph $G$
+and a set of edges $D$ to be deleted, as described in
+Section~\ref{sec:exterior}. We then apply Lemma~\ref{lem:pricing}
+to obtain $\mathcal{T}_2$.
+\item We construct a spanning tree $G$ and a set of edges $D$
+to be deleted using the recursive removal procedure of
+Section~\ref{sec:removal}. We again apply Lemma~\ref{lem:pricing}
+to obtain $\mathcal{T}_3$.
+\end{enumerate}
+In each case, we obtain a Hamiltonian circuit by shortcutting an
+Euler circuit of the resulting multigraph. We return the cheapest
+of the four tours.
+
+Both deletion constructions use the same hierarchy of regions
+and their children introduced in Section~\ref{sec:ov-savings},
+obtained by running Kruskal's algorithm and grouping the positive
+edge costs into intervals of the form $[s,(1+\rho)s)$.
+
+We fix this hierarchy, all tie-breaking rules, and the sequence
+of pairs of children removed in~(3) before sampling $T$. In
+particular, the construction of $\mathcal{T}_3$ depends only on
+$c$ and $x$. We summarize the above procedure in
+Algorithm~\ref{alg:main}.
+
+\begin{algorithm}[ht]
+\caption{Recursive double-edge deletion}\label{alg:main}
+\KwIn{A complete metric $(V,c)$ with $|V|\ge3$ and a feasible
+solution $x$ of~\eqref{eq:subtour}, both rational.}
+\KwOut{A tour of $(V,c)$.}
+\If{$c(x)=0$}{
+Double a zero-cost spanning tree in the support of $x$ and
+return the resulting tour\;
+}
+Scale $c$ so that $c(x)=1$\;
+Let $T_0$ be a minimum spanning tree and set
+$\Delta:=1-c(T_0)$\;
+$\mathcal{T}_0\leftarrow$ the tour obtained by adding a
+minimum-cost $\odd(T_0)$-join to $T_0$\;
+\If{$\Delta\ge\eps$}{
+\Return $\mathcal{T}_0$\;
+}
+Fix a root $r\in V$ and all tie-breaking rules\;
+Determine the price intervals as in Section~\ref{sec:hierarchy}
+and the recursive removal sequence as in Section~\ref{sec:pair}\;
+Sample $T$ as in Section~\ref{sec:sample} using the procedure
+of Section~\ref{sec:precision}\;
+$\mathcal{T}_1\leftarrow$ the tour obtained by adding a
+minimum-cost $\odd(T)$-join to $T$\;
+$\mathcal{T}_2\leftarrow$ the tour obtained by applying
+Lemma~\ref{lem:pricing} to the construction of
+Section~\ref{sec:exterior}\;
+$\mathcal{T}_3\leftarrow$ the tour obtained by applying
+Lemma~\ref{lem:pricing} to the construction of
+Section~\ref{sec:removal}\;
+\Return the cheapest of $\mathcal{T}_0,\mathcal{T}_1,
+\mathcal{T}_2,\mathcal{T}_3$\;
+\end{algorithm}
+
+To prove our approximation guarantee, it suffices to show that
+at least one of the four tours has expected cost at most
+$\frac32-\eps$ under exact sampling. In Section~\ref{sec:bundles},
+we show that if neither of the two deletion constructions gives
+the desired guarantee, then the subtour solution $x$ has a
+particular structure, which we call a \emph{near-integral
+certificate}. In Section~\ref{sec:certificate}, we use this
+structure to bound the expected cost of $\mathcal{T}_1$.
+We next formally define such a certificate.
+\subsection{The near-integral certificate}\label{sec:certdef}
+
+Recall from Section~\ref{sec:ov-certificate} that we would like to
+find pairs of disjoint nonempty sets $A,B\subseteq V\setminus\{r\}$ for which $x(E(A,B))$ is close
+to one. Note that
+\[
+2x(E(A,B))=x(\delta(A))+x(\delta(B))-x(\delta(A\cup B))
+=2+e(A)+e(B)-e(A\cup B).
+\]
+Thus, if $e(A),e(B)\le\gamma$ and $e(A\cup B)\le a$, for some
+small constants $\gamma,a>0$, then
+\[
+1-\frac{a}{2}\le x(E(A,B))\le 1+\gamma.
+\]
+This motivates the following definition.
+
+\begin{definition}[Near-integral certificate]\label{def:certificate}
+Let $r\in V$ and let $\mathcal{L}$ be a laminar family of nonempty
+subsets of $V\setminus\{r\}$ containing $V\setminus\{r\}$ and
+all singletons $\{v\}$ for $v\in V\setminus\{r\}$. For each
+nonsingleton $P\in\mathcal{L}$, we call the inclusion-wise maximal
+proper subsets of $P$ in $\mathcal{L}$ its \emph{children}.
+
+We require that $e(U)\le\gamma$ for every $U\in\mathcal{L}$.
+For each $P\in\mathcal{L}$, we may \emph{mark} any pair $A_h,B_h$
+of distinct children of $P$ satisfying $e(C_h)\le a$, where
+$C_h:=A_h\cup B_h$. We refer to the set of edges $h:=E(A_h,B_h)$
+as a \emph{bundle}. For each such bundle, we associate a
+\emph{price floor} $b_h\ge0$, which is a lower bound on the cost of
+every edge $e\in h$ with $x_e>0$.
+
+We call the family $\mathcal{L}$ together with the marked pairs
+and their corresponding price floors a \emph{near-integral
+certificate}.
+\end{definition}
+
+Note that a child may belong to more than one marked pair, and
+hence the sets $C_h$ need not form a laminar family. However, the
+bundles themselves are pairwise edge-disjoint, since the endpoints
+of each edge in a bundle determine a unique lowest common ancestor in
+$\mathcal{L}$ and a unique pair of its children.
+
+For example, let $A,B,C$ be the three children of $V\setminus\{r\}$
+in Figure~\ref{fig:shared-child}. Let $x$ be the average of the
+eight tours that visit $r,A,B,C,r$ in this order, visiting the
+two vertices of each child in either order. Both $A\cup B$ and
+$B\cup C$ have cut value two, and $x(E(A,B))=x(E(B,C))=1$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[tsp diagram]
+\foreach \part/\x in {A/0,B/4.05,C/8.10}{
+  \begin{scope}[xshift=\x cm]
+    \draw[tsp child] (-.88,-.90) rectangle (.88,.90);
+    \node[tsp label] at (0,0) {$\part$};
+    \foreach \i/\y in {1/.55,2/-.55}{
+      \node[circle,inner sep=0pt,fill=tspInk,minimum size=4.6pt] (\part\i) at (0,\y) {};
+    }
+  \end{scope}
+}
+\foreach \i in {1,2}{
+  \foreach \j in {1,2}{
+    \draw[tsp edge,draw=tspBlue] (A\i)--(B\j);
+    \draw[tsp edge,draw=tspGreen] (B\i)--(C\j);
+  }
+}
+\node[tsp label,text=tspBlue] at (2.025,.88) {$h$};
+\node[tsp label,text=tspGreen] at (6.075,.88) {$h'$};
+\draw[decorate,decoration={brace,amplitude=4pt},draw=tspBlue,line width=.7pt]
+  (-.88,1.10)--(4.93,1.10) node[midway,above=4pt,text=tspBlue] {$A\cup B$};
+\draw[decorate,decoration={brace,amplitude=4pt,mirror},draw=tspGreen,line width=.7pt]
+  (3.17,-1.10)--(8.98,-1.10) node[midway,below=4pt,text=tspGreen] {$B\cup C$};
+\end{tikzpicture}
+\caption{The unions $A\cup B$ and $B\cup C$ cross. The bundles
+$h=E(A,B)$ and $h'=E(B,C)$ are edge-disjoint. Each of the
+eight edges shown has $x$-value $1/4$.}
+\label{fig:shared-child}
+\end{figure}
+
+Since each bundle $h$ contributes at least
+$b_hx(h)\ge(1-a/2)b_h$ to the cost of the subtour solution, we
+would like $\sum_h b_h\ge(1-\lambda)L$ for some small constant
+$\lambda>0$. In Section~\ref{sec:bundles}, we show that if
+$\Delta<\eps$ and neither of the two deletion constructions gives
+the desired saving, then we can obtain a near-integral certificate
+with
+\begin{equation}\label{eq:cert-params}
+\gamma=0.003,\qquad a=0.017,\qquad \lambda=0.064,\qquad
+\sum_h b_h\ge(1-\lambda)L.
+\end{equation}
+%% ---------- end s3-algorithm.tex ----------
+%% ---------- begin s4-exterior.tex ----------
+\section{Price intervals and exterior links}\label{sec:exterior}
+
+In this section, we describe the construction of the tour
+$\mathcal{T}_2$ of Algorithm~\ref{alg:main}. Let $T$ be the
+spanning multigraph obtained in Section~\ref{sec:sample} by
+identifying the two copies of $r$ in the sampled tree. This is
+the same sample that we use to construct $\mathcal{T}_1$.
+
+We are interested in regions $P$ having a child $U$ such that
+exactly one edge of $T$ joins $U$ to $V\setminus P$. We show
+how, under certain conditions, we can modify $T[P]$ at a small
+additional cost so that both $U$ and $P\setminus U$ induce trees
+and exactly one edge $e$ joins them. Deleting $e$ then leaves
+exactly one edge crossing the cut of $U$, allowing us to apply
+Lemma~\ref{lem:pricing} with $B_e=E(U,V\setminus P)$.
+
+We first describe the construction of the price intervals and
+the corresponding hierarchy of regions used in both of our
+deletion constructions.
+
+Throughout this section, we assume that $\Delta<\eps$. We use
+the following parameters
+\begin{equation}\label{eq:params-ext}
+\rho=0.0046,\qquad d=0.006,\qquad
+\theta=0.013,\qquad \eta=12\rho=0.0552 .
+\end{equation}
+Here, $\rho$ determines the width of the price intervals, $d$
+is used in the recursive removal procedure of
+Section~\ref{sec:removal}, and $\theta$ and $\eta$ are used
+in the analysis of this section.
+
+\subsection{The price hierarchy}\label{sec:hierarchy}
+
+We next show how the assumption that $\Delta=1-M$ is small
+allows us to obtain structural properties of the subtour solution $x$.
+
+For $t>0$, let $\cP_t$ denote the partition of $V$ into the
+connected components of the graph consisting of all edges of
+cost strictly less than $t$, and let $k_t:=|\cP_t|$. We refer
+to each part of $\cP_t$ as a \emph{cell}. Note that by Kruskal's
+algorithm, a minimum spanning tree contains exactly $k_t-1$
+edges of cost at least $t$. We compare this quantity with the
+total $x$-value of the edges of cost at least $t$ and define
+the \emph{defect} at $t$ as
+\[
+\Gamma(t):=x(\{e\in E:c_e\ge t\})-(k_t-1).
+\]
+Since
+\[
+c(x)=\int_0^\infty x(\{e\in E:c_e\ge t\})\,dt
+\qquad\text{and}\qquad
+M=\int_0^\infty(k_t-1)\,dt,
+\]
+we have $\int_0^\infty\Gamma(t)\,dt=\Delta$.
+
+To see how $\Gamma(t)$ relates to the excesses of the cells
+in $\cP_t$, note that exactly $k_t-1$ cells do not contain
+$r$. Hence, for each $P\in\cP_t$, we define
+\[
+g(P):=x(\delta(P))-2\cdot\one_{\{r\notin P\}}.
+\]
+By the subtour cut inequalities, $g(P)\ge e(P)_+$, where
+$v_+:=\max\{v,0\}$. Since every edge between two distinct cells
+has cost at least $t$, and is counted twice when summing their
+cut values, the total $x$-value of the edges between distinct
+cells is
+\[
+\frac12\sum_{P\in\cP_t}x(\delta(P))
+=k_t-1+\frac12\sum_{P\in\cP_t}g(P).
+\]
+Thus,
+\begin{equation}\label{eq:defect}
+\Gamma(t)=\frac12\sum_{P\in\cP_t}g(P)
++x\bigl(\{f:c_f\ge t,\ f\text{ is internal to a cell of }
+\cP_t\}\bigr).
+\end{equation}
+
+For $1\le t_0<1+\rho$, let
+\[
+\mathcal{I}(t_0):=\bigl\{[t_0(1+\rho)^i,t_0(1+\rho)^{i+1}):i\in\mathbb{Z}\bigr\}
+\]
+be the family of \emph{price intervals}. These intervals partition
+the positive real line. For each $I\in\mathcal{I}(t_0)$, let $s(I)$
+denote its left endpoint.
+
+We will use~\eqref{eq:defect} at the left endpoints of these
+intervals. For a fixed choice of $t_0$, the defect may be
+large on a very short interval containing $s(I)$. Its
+contribution to $\int_0^\infty\Gamma(t)\,dt=\Delta$ may then
+be small even when $s(I)\Gamma(s(I))$ is large. To relate
+the sum below to this integral, we average over $t_0$ and
+show that we can choose a rational $1\le t_0<1+\rho$ such that
+\begin{equation}\label{eq:H}
+H(t_0):=\sum_{I\in\mathcal{I}(t_0)}s(I)\,\Gamma(s(I))
+\le \Bigl(\frac1\rho+\frac12\Bigr)\Delta
+<2.179\cdot10^{-5}.
+\end{equation}
+
+Choose $\log t_0$ uniformly at random from $[0,\log(1+\rho))$.
+For $s=t_0(1+\rho)^i$, we have $s\,d(\log t_0)=ds$. Thus,
+\[
+\begin{aligned}
+\EE[H(t_0)]
+&=\frac1{\log(1+\rho)}
+\sum_{i\in\mathbb{Z}}\int_{(1+\rho)^i}^{(1+\rho)^{i+1}}\Gamma(s)\,ds\\
+&=\frac{\Delta}{\log(1+\rho)}
+<\Bigl(\frac1\rho+\frac12\Bigr)\Delta,
+\end{aligned}
+\]
+where the last inequality follows from
+$\log(1+\rho)>2\rho/(2+\rho)$ and $\Delta\ge1/|V|>0$.
+
+For rational input, we can find such a $t_0$ deterministically
+in polynomial time. Partition $[1,1+\rho)$ at the values of $t_0$
+for which $t_0(1+\rho)^i=c_e$ for some $i\in\mathbb{Z}$ and
+some edge $e$ of positive cost. Note that each distinct positive
+edge cost gives exactly one such value. On each open subinterval
+$(\alpha_j,\beta_j)$, we have $H(t_0)=c_jt_0$ for some rational
+$c_j\ge0$, since $\Gamma$ is constant between consecutive
+edge costs and the corresponding sums of thresholds are
+geometric series.
+
+The strict inequality in the bound on $\EE[H(t_0)]$ implies
+that there exists some $j$ such that
+\[
+c_j\alpha_j<\Bigl(\frac1\rho+\frac12\Bigr)\Delta.
+\]
+For $c_j>0$, we choose $t_0$ to be the midpoint of $\alpha_j$
+and $\min\{\beta_j,(1/\rho+1/2)\Delta/c_j\}$. If $c_j=0$, we
+simply take the midpoint of $(\alpha_j,\beta_j)$. For fixed
+$\rho$, all the exponents and bit lengths involved are
+polynomial in the input length.
+
+We fix such a $t_0$ and write $\mathcal{I}:=\mathcal{I}(t_0)$
+and $H:=H(t_0)$.
+
+Fix $I\in\mathcal{I}$. If a component $P\in\cP_{(1+\rho)s(I)}$
+is obtained by merging $k\ge2$ cells of $\cP_{s(I)}$, we call
+$P$ a \emph{region} and the $k$ cells its \emph{children}.
+We assign to $P$ the \emph{price} $s_P:=s(I)$, the left endpoint
+of the interval in which Kruskal's algorithm merges its children.
+Note that every edge between two
+distinct children of $P$ has cost at least $s_P$, and every
+edge between $P$ and $V\setminus P$ has cost at least
+$(1+\rho)s_P$.
+
+Since Kruskal's algorithm selects exactly $k-1$ edges of cost
+in $[s_P,(1+\rho)s_P)$ to connect the children of $P$, we
+associate with $P$ a \emph{credit} $w(P):=(k-1)s_P$.
+Summing over all regions, we obtain
+\begin{equation}\label{eq:credit}
+\frac{M}{1+\rho}\le\sum_Pw(P)\le M.
+\end{equation}
+Each zero-cost component is represented by a subtree with the
+original singleton vertices as leaves and receives no credit.
+
+We call the edges between distinct children of $P$ with cost
+in $[s_P,(1+\rho)s_P)$ \emph{interval links}. By definition,
+these edges connect the children of $P$. Let $m_P$ denote the
+total $x$-value of the edges between distinct children of $P$
+with cost at least $(1+\rho)s_P$, and let
+\[
+S_0:=\sum_{\substack{I\in\mathcal{I}\\\exists P:\,s_P=s(I)}}s(I)
+\]
+denote the sum of the distinct region prices.
+
+To illustrate the hierarchy and the deletion rule, we use the
+six vertices of Figure~\ref{fig:split-root} and omit the initial
+MST test. In Figure~\ref{fig:price-interval}, the regions $P$ and
+$Q$ have the same price $s(I)$. Thus, $w(P)+w(Q)=3s(I)$, whereas
+the interval $I$ contributes only $s(I)$ to $S_0$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[tsp diagram]
+\foreach \j/\offset in {1/0,2/7.20}{
+  \begin{scope}[xshift=\offset cm]
+    \ifnum\j=2
+      \draw[tsp region] (-.75,-1.16) rectangle (2.38,1.49);
+      \draw[tsp region] (3.35,-1.16) rectangle (4.85,1.49);
+      \node[tsp label] at (1.70,1.25) {$P$};
+      \node[tsp label] at (4.10,1.25) {$Q$};
+    \fi
+    \draw[tsp child] (-.46,-1.00) rectangle (.46,1.00);
+    \node[tsp label,text=tspBlue] at (0,1.25) {$U$};
+    \foreach \q/\x/\y in {u/0/.63,v/0/-.63,a/1.70/.63,b/1.70/-.63,z/4.10/.63}{
+      \node[tsp vertex] (\q) at (\x,\y) {$\q$};
+    }
+    \node[tsp root] (r) at (4.10,-.63) {$r$};
+    \draw[tsp edge] (u)--(v);
+    \ifnum\j=1
+      \node[tsp panel] at (2.05,-1.40) {$(a)$ \ Five cells of $\cP_{s(I)}$};
+    \else
+      \draw[tsp added] (u)--(a) (v)--(b) (a)--(b) (z)--(r);
+      \node[tsp panel] at (2.05,-1.40) {$(b)$ \ Two cells of $\cP_{(1+\rho)s(I)}$};
+    \fi
+  \end{scope}
+}
+\end{tikzpicture}
+\caption{Two regions formed in the same interval $I$. Only $uv$
+costs less than $s(I)$. The interval links $ua,vb,ab$ merge
+$U=\{u,v\}$, $\{a\}$ and $\{b\}$ into $P$, while $zr$ merges
+$\{z\}$ and $\{r\}$ into $Q$.}
+\label{fig:price-interval}
+\end{figure}
+
+We use~\eqref{eq:defect} to obtain the following two inequalities,
+which will be useful in our analysis.
+\begin{align}
+\sum_Ps_P\Bigl(2m_P+\sum_{U\text{ child of }P}e(U)\Bigr)
++2S_0
+&\le 2H,\label{eq:budget-e}\\
+\sum_Ps_P\bigl(g(P)+2m_P\bigr)
+&\le 2H.\label{eq:budget-g}
+\end{align}
+
+To prove~\eqref{eq:budget-e}, consider an interval $I\in\mathcal{I}$
+in which at least one region is formed. Every child of a region of price
+$s(I)$ belongs to $\cP_{s(I)}$. Furthermore, since all cells of $\cP_{s(I)}$
+are proper subsets of $V$ and exactly one of them contains $r$,
+we have
+\[
+\sum_{P:s_P=s(I)}\sum_{U\text{ child of }P}e(U)+2
+\le\sum_{U\in\cP_{s(I)}}g(U).
+\]
+On the other hand, for each region $P$ of price $s(I)$, the edges
+contributing to $m_P$ are internal to a cell of
+$\cP_{(1+\rho)s(I)}$ and have cost at least $(1+\rho)s(I)$. Thus,
+their $x$-values are accounted for by the second term
+of~\eqref{eq:defect} at threshold $(1+\rho)s(I)$. Multiplying by
+$s(I)$, summing over all such intervals $I\in\mathcal{I}$ and using
+$s(I)\le(1+\rho)s(I)$ gives
+\eqref{eq:budget-e}.
+
+Similarly,~\eqref{eq:budget-g} follows by applying both terms
+of~\eqref{eq:defect} at threshold $(1+\rho)s(I)$, since each
+region $P$ of price $s(I)$ belongs to $\cP_{(1+\rho)s(I)}$.
+
+\subsection{When can we use an exterior link?}\label{sec:failed}
+
+Let $T$ be the sampled multigraph of Section~\ref{sec:sample}.
+We first illustrate a single deletion. Figure~\ref{fig:local-change}$(a)$
+shows the sample of Figure~\ref{fig:split-root}$(c)$ with the region
+$P$ and its child $U=\{u,v\}$ indicated. The only edge of $T$
+between $U$ and $V\setminus P$ is $zu$.
+
+Suppose we would like to reserve $e=ua$ and use any join edge
+between $U$ and $P\setminus U$ in its place. The difficulty is
+that neither $T[U]$ nor $T[P\setminus U]$ is connected. For
+instance, adding a second copy of $vb$ would not reconnect $T[P]-e$.
+
+We replace $av$ and $vb$ by $uv$ and $ab$, respectively,
+to obtain the multigraph $G$ in Figure~\ref{fig:local-change}$(b)$.
+Neither of the two new edges belongs to $T$. By
+Figure~\ref{fig:price-interval}, $uv$ costs less than $s_P$
+and $ab$ costs less than $(1+\rho)s_P$. Since both edges we
+remove cost at least $s_P$, the additional cost is at most
+$\rho s_P$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[tsp diagram]
+\foreach \j/\offset in {1/0,2/5.32,3/10.64}{
+  \begin{scope}[xshift=\offset cm]
+    \draw[tsp region] (.61,-1.16) rectangle (3.17,1.49);
+    \draw[tsp child] (.78,-1.02) rectangle (1.66,1.02);
+    \node[tsp label,text=tspBlue] at (1.22,1.25) {$U$};
+    \node[tsp label] at (2.60,1.25) {$P$};
+    \foreach \q/\x/\y in {z/0/.63,u/1.22/.63,v/1.22/-.63,a/2.60/.63,b/2.60/-.63}{
+      \node[tsp vertex] (\q) at (\x,\y) {$\q$};
+    }
+    \node[tsp root] (r) at (3.84,0) {$r$};
+    \draw[tsp edge] (z)--(u) (a)--(r) (b)--(r);
+    \ifnum\j=1
+      \draw[tsp edge] (u)--(a) (a)--(v) (v)--(b);
+      \node[tsp panel] at (1.92,-1.93) {$(a)$ \ Sample $T$};
+    \else
+      \draw[tsp added] (u)--(v) (a)--(b);
+      \ifnum\j=2
+        \draw[tsp reserved] (u)--node[above=1pt,text=tspRed] {$e$} (a);
+        \node[tsp panel] at (1.92,-1.93) {$(b)$ \ $G$ with $e=ua$};
+      \else
+        \draw[tsp join] (v)--(b);
+        \draw[tsp join] (z.south) .. controls (-.06,-1.98) and (2.15,-2.06) .. (b.south);
+        \node[tsp panel] at (1.92,-1.93) {$(c)$ \ $F+J$};
+      \fi
+    \fi
+  \end{scope}
+}
+\end{tikzpicture}
+\caption{A deletion at $U=\{u,v\}$. In~$(b)$ the new edges $uv,ab$
+connect the two sides internally. Setting aside $e=ua$ (dotted)
+leaves $zu$ as the only edge crossing the cut of $U$.
+In~$(c)$ the join $J=\{vb,bz\}$ (dashed) crosses this cut at $vb$.}
+\label{fig:local-change}
+\end{figure}
+
+In $G$, $e$ is the only edge between the two sides. Setting $e$
+aside gives $F:=G-e$ with $\odd(F)=\{v,z\}$. The join $\{vz\}$
+leaves $F$ disconnected. If we use the join $\{vb,bz\}$ as in
+Figure~\ref{fig:local-change}$(c)$, the edge $vb$ now reconnects
+the two sides.
+
+In general, let $P$ be a region avoiding $r$ such that $T[P]$
+is connected. Since $T[V\setminus\{r\}]$ is a tree, so is $T[P]$.
+For which children $U$ of $P$ can we make the above modification
+at a small additional cost?
+
+By the definition of the price hierarchy, we can connect $U$
+using edges of cost less than $s_P$. For any region $P$,
+let $G_P$ be the simple graph on the children of $P$ in which
+two children are adjacent if there is an interval link between
+them. If $G_P-U$ is connected, we can connect $P\setminus U$
+using edges of cost less than $(1+\rho)s_P$. In our example,
+$G_P$ is a triangle, and $ab$ connects the two remaining children.
+
+For each region $P$ and each child $U$ of $P$, let
+\[
+b_U:=x(U,V\setminus P)
+\]
+denote the \emph{exterior mass} of $U$. Under exact sampling,
+$b_U$ is the expected number of edges of $T$ between $U$ and
+$V\setminus P$. If there is exactly one such edge, then after
+the above modification and the deletion of $e$, we have
+$|\delta_F(U)|=1$. Hence every $\odd(F)$-join contains an edge
+leaving $U$. Since any such edge going to $P\setminus U$
+reconnects the two sides, we take $S_e=E(U,P\setminus U)$ and
+$B_e=E(U,V\setminus P)$. In our example, $vb\in S_e$ and
+$vz\in B_e$. The saving corresponding to $e$ in
+Lemma~\ref{lem:pricing} is $c_e(1-b_U)$.
+
+We call a child $U$ of $P$ a \emph{candidate} if it is not an
+articulation vertex of $G_P$, $e(U)\le0.2$ and $b_U\le0.8$.
+In particular, the candidates are determined before sampling $T$.
+If we modify $T[P]$ at $U$, we need to replace all but one
+of the edges of $T$ between $U$ and $P\setminus U$. Before
+conditioning on the connectivity of $T[P]$, the expected number
+of these edges is $2+e(U)-b_U\le2.2$. The bound on $b_U$ ensures
+a saving of at least $0.2s_P$ in Lemma~\ref{lem:pricing} for
+each reserved edge.
+
+We next show that if $\mathcal{T}_2$ does not give us the
+desired saving, then the sum of the truncated exterior masses
+of the candidates, weighted by the region prices, is small.
+For each region $P$, let
+\[
+A_P:=\sum_{U\text{ candidate}}\min\{b_U,\theta\}.
+\]
+We truncate the exterior mass at $\theta$ since, for candidates
+with $b_U\ge\theta$, we will only need a bound on their number.
+Furthermore, let
+\[
+\phi(v):=
+\begin{cases}
+v/2, & 0\le v\le0.2,\\
+v+\min\{v,2\}, & v>0.2.
+\end{cases}
+\]
+
+\begin{lemma}[Exterior links]\label{lem:exterior}
+If the expected cost of $\mathcal{T}_2$ under exact sampling
+is greater than $\frac32-\eps$, then
+\begin{equation}\label{eq:exterior}
+\sum_Ps_PA_P
+\le 32\eps+2.1\,S_0+
+\sum_Ps_P\sum_{U\text{ child of }P}\phi(e(U)).
+\end{equation}
+\end{lemma}
+
+In particular, since $\phi(v)\le2v$ for all $v\ge0$, it follows
+from~\eqref{eq:budget-e} that
+\[
+\sum_Ps_PA_P\le32\eps+4H.
+\]
+We will use the more precise bound~\eqref{eq:exterior} in the
+proof of Proposition~\ref{prop:bundles}.
+
+In the remainder of this section, we describe the construction
+of $\mathcal{T}_2$ and prove Lemma~\ref{lem:exterior}. We
+summarize the construction in Algorithm~\ref{alg:exterior},
+where $I_U,N_U$ and $Z_U$ are defined in
+Section~\ref{sec:proposal}. All proposals and the corresponding
+changes are determined from the original sample $T$, before
+the activation coins are drawn.
+
+\begin{algorithm}[ht]
+\caption{Deletions at exterior links of the sample}\label{alg:exterior}
+\KwIn{The costs $c$, the subtour solution $x$, the sample $T$ and the regions with their children, prices and candidates.}
+\KwOut{A connected spanning multigraph with reserved links, test shores and forbidden sets.}
+\ForEach{region $P$ avoiding $r$ with $e(P)<2$ and $T[P]$ connected}{
+Among the candidates $U$ of $P$ with exactly one link of $T$ to $V\setminus P$, take one with the highest
+positive score $Z_U$. Skip $P$ if there is none\;
+Propose one link of $T$ from $U$ to $P\setminus U$. Prepare to remove the other $I_U-1$ such links and to
+reconnect the two sides separately, by links of cost below $s_P$ inside $U$ and below $(1+\rho)s_P$ inside
+$P\setminus U$\;
+}
+Activate each proposal independently with probability $1/2$ and apply all active changes\;
+Keep as \emph{eligible} the active proposals whose child $U$ has an odd number of links to $V\setminus P$ after
+all changes\;
+If the sole original exterior link of an eligible proposal is itself proposed by another eligible proposal,
+join the two proposals by an arc. Two-colour the resulting forest and select a colour class of largest total
+weight $(1-b_U)s_P$\;
+Reserve the proposed links of the selected class. For each such link $e$ proposed
+at a child $U$ of $P$, set $U_e=U$ and $B_e=E(U,V\setminus P)$\;
+\end{algorithm}
+
+\subsection{Choosing one proposal per region}\label{sec:proposal}
+We test each region $P$ with $r\notin P$ and $e(P)<2$.
+For each child $U$ of $P$, let $I_U$ and $N_U$ count the
+edges of $T$ from $U$ to $P\setminus U$ and to
+$V\setminus P$, respectively. For instance, in
+Figure~\ref{fig:local-change}$(a)$, $I_U=3$ and $N_U=1$.
+
+Suppose that $T[P]$ is connected. We assign to each candidate
+$U$ the score
+\[
+Z_U=\Bigl(\frac{1-b_U}{8}-\frac{\rho(I_U-1)}{2}\Bigr)_+ .
+\]
+In units of $s_P$, the first term accounts for the saving from
+reserving an edge at $U$ and the second for the cost of modifying
+$T[P]$. We explain the factors $1/8$ and $1/2$ in
+Section~\ref{sec:parity}.
+
+Among the candidates with $N_U=1$ and $Z_U>0$, we choose one
+with maximum score. If there is no such candidate, we make no
+proposal in $P$. Otherwise, since $T[P]$ is connected, $I_U\ge1$.
+We propose one of the $I_U$ edges, say $e$, and set
+\[
+U_e:=U,\qquad S_e:=E(U,P\setminus U),\qquad B_e:=E(U,V\setminus P).
+\]
+If we activate this proposal, we keep $e$, remove the other
+$I_U-1$ edges between $U$ and $P\setminus U$, and reconnect
+each side separately. Suppose that $T[U]$ and $T[P\setminus U]$
+have $h$ and $g$ components, respectively. Since $T[P]$ is a
+tree, $h+g=I_U+1$. We can connect the $h$ components of $T[U]$
+using $h-1$ edges of cost less than $s_P$ each. Since $G_P-U$
+is connected, we can connect the other $g$ components using
+$g-1$ edges of cost less than $(1+\rho)s_P$ each. Both sides
+now induce trees. We have replaced $I_U-1$ edges, each of cost
+at least $s_P$, at an additional cost of at most $\rho s_P(I_U-1)$.
+
+\subsection{Parity after the changes}\label{sec:parity}
+We fix all proposals and the corresponding changes before
+activating any of them. We assign weight $w=(1-b_U)s_P$ to the
+proposal at $U$ in $P$ and activate each proposal independently
+with probability $1/2$. We make all the active changes, keeping
+new copies of edges distinct.
+
+We first show that these changes can be made simultaneously.
+Suppose that $P'\subsetneq P$ are two regions with proposals,
+and that the proposal in $P$ is at $U$. Then $P'$ lies entirely
+in $U$ or in $P\setminus U$. In particular, the change in $P$
+removes no edge of $T[P']$. It also adds no edge inside $P'$,
+since $T[P']$ is already connected and we only add edges between
+distinct components. Thus, the change in $P'$ simply replaces
+one tree on $P'$ by another. Since the regions form a laminar
+family, the claim follows by induction.
+
+An active proposal at $U$ in $P$ is \emph{eligible} if the number
+of edges from $U$ to $V\setminus P$ is odd after all the changes.
+Initially this number is one. Its parity can change only through
+proposals in regions strictly containing $P$. If none of these
+changes reverses the parity, the proposal is always eligible
+when active. Otherwise, fixing all but one of the parity-reversing
+activation coins shows that it is eligible with probability $1/2$
+given activation. We keep the changes even for ineligible proposals.
+
+There is one more issue. The unique edge of $T$ from $U$ to
+$V\setminus P$ may itself be proposed in a larger region.
+For instance, in Figure~\ref{fig:nested-proposals}, reserving
+both $e$ and $f$ would leave no edge crossing the cut of $\{u\}$.
+We form a directed graph on the eligible proposals. For each
+such proposal $e$ at $U$ in $P$, we draw an arc from $e$ to $f$
+if the unique original edge from $U$ to $V\setminus P$ is itself
+an eligible proposal $f$. Each arc goes to a strictly larger
+region and each vertex has outdegree at most one. Hence the
+underlying graph is a forest. We two-color this forest and
+choose a color class of maximum total weight.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[tsp diagram]
+\draw[tsp region] (.96,-.82) rectangle (9.84,1.47);
+\draw[tsp child] (2.90,-.59) rectangle (7.90,.78);
+\node[tsp label] at (1.42,.90) {$Q$};
+\node[tsp label,text=tspBlue] at (3.22,.52) {$P$};
+\foreach \q/\x in {x/0,w/1.8,a/3.6,b/5.4,u/7.2,y/9.0,z/10.8}{
+  \node[tsp vertex] (\q) at (\x,0) {$\q$};
+}
+\draw[tsp edge] (x)--(w) (w)--(a) (a)--(b) (y)--(z);
+\draw[tsp reserved] (b)--node[above=1pt,text=tspRed] {$e$} (u)
+                    (u)--node[above=1pt,text=tspRed] {$f$} (y);
+\draw[tspInk,->,line width=.72pt] (6.30,.60) .. controls (6.45,1.44) and (7.96,1.44) .. (8.10,.62);
+\end{tikzpicture}
+\caption{Two eligible proposals in nested regions. We propose $e=bu$
+at $\{u\}$ in $P$ and $f=uy$ at $\{y\}$ in $Q$. The arc $e\to f$
+records that $f$ is the only edge from $\{u\}$ to $V\setminus P$.
+Only the relevant part of $T$ is shown.}
+\label{fig:nested-proposals}
+\end{figure}
+
+Let $G$ be the multigraph after all active changes, $D$ the set
+of proposed edges in the chosen color class, and $F:=G-D$.
+Consider $e\in D$ proposed at $U$ in $P$. In $G$, $e$ is the
+only edge between $U$ and $P\setminus U$. Every edge of $D$
+is an original copy, so the only edge of $D$ that could join
+$U$ to $V\setminus P$ is the original exterior edge. The
+coloring rules this out. Hence, by eligibility, $|\delta_F(U_e)|$
+is odd.
+
+Fix an $\odd(F)$-join $J$. To see that $F+J+2D(J)$ is connected,
+we consider the selected regions in increasing order of inclusion.
+When we reach $P$, both $U_e$ and $P\setminus U_e$ are internally
+connected, since by induction we have already reconnected the
+endpoints of every edge deleted within either side. If $e\in D(J)$,
+the two copies of $e$ reconnect the two sides. Otherwise $J$ must
+meet $S_e$, so a join edge reconnects them. Thus, the endpoints
+of every deleted edge are connected in $F+J+2D(J)$. Since $G$
+was connected, this proves the hypothesis of Lemma~\ref{lem:pricing}. Each selected link saves at least
+$(1-b_U)s_P$ in the bound, since $c_e\ge s_P$ and $x(B_e)=b_U\le0.8$.
+
+Conditioned on $T$, each proposal is active and eligible with
+probability at least $1/4$. The chosen color class accounts for
+at least half the weight of all eligible proposals. On the other
+hand, we pay for a change whenever its proposal is active, which
+happens with probability $1/2$. Since we only propose edges with
+positive score, the expected saving relative to $c(T)+1/2$,
+conditioned on $T$, is at least
+\[
+\sum_{\text{proposals}}\bigl(w/8-\rho s_P(I_U-1)/2\bigr)\ =\ \sum_{\text{proposals}}s_PZ_U .
+\]
+To bound this quantity, fix a tested region $P$ and let
+$N:=\sum_U N_U$ be the number of edges of $T$ leaving $P$,
+where the sum is over all children of $P$. We credit $P$ with
+\begin{equation}\label{eq:credit-score}
+s_P\sum_{U\text{ candidate}}Z_U\,\frac{\one_{\{N_U=1\}}}{N},
+\end{equation}
+where we take the credit to be zero if $N=0$ or $T[P]$ is
+disconnected. At most $N$ children have $N_U=1$. Thus, the
+credit is at most $s_P$ times the largest score among these
+candidates, and is zero if there is no proposal.
+
+\subsection{Counting successes}\label{sec:successes}
+Fix a tested region $P$ and write $e=e(P)$. We first condition
+on $T[P]$ being connected, an event of probability at least
+$1-e/2$. By Fact~\ref{fact:inside}, $I_U$ is independent of
+$(N_U,N)$ under this conditioning. Furthermore,
+\[
+I_U\ge1,\qquad \EE I_U\le2+e(U)-b_U+e/2,\qquad \mu_U:=\EE N_U=b_U-\xi_U,
+\]
+where $\xi_U\ge0$ and $\sum_U\xi_U\le e/2$. Indeed, by
+Fact~\ref{fact:inside}, the total increase in the internal
+marginals and the total decrease in the other marginals are
+both $e/2$.
+
+Fix a candidate $U$ and write $b=b_U$, $\mu=\mu_U$ and
+$Y=\one_{\{N_U=1\}}$. Since $\mu\le b\le0.8$,
+Fact~\ref{fact:counts} gives $\EE Y\ge\mu\exp(-b)$.
+By negative correlation and $\EE N\le2+e$,
+\[
+\EE[YN]\ \le\ \EE Y+\EE[N_U(N-N_U)]\ \le\ \EE Y+(2+e)\mu .
+\]
+For $\mu>0$, using Cauchy--Schwarz and $\EE Y\le\mu$, we obtain
+\[
+\EE[Y/N]\ \ge\ \frac{(\EE Y)^2}{\EE[YN]}\ \ge\ \frac{\mu}{(3+e)\exp(2b)} .
+\]
+Since $\EE(I_U-1)\le 1+e(U)+e/2\le3$ and $\eta=12\rho$,
+we have $\EE Z_U\ge(1-b-\eta)/8$. By independence, the expected
+contribution of $U$ to~\eqref{eq:credit-score}, divided by $s_P$
+and under the above conditioning, is at least
+\[
+\frac{(b-\xi_U)(1-b-\eta)}{8(3+e)\exp(2b)}\ \ge\ \frac{\min\{b,\theta\}-\xi_U}{9(3+e)} .
+\]
+To see the last inequality, first note that
+$9b(1-b-\eta)\ge8\min\{b,\theta\}\exp(2b)$. For
+$0<b\le\theta$, we divide by $b$ and check the inequality at
+$\theta$. For $\theta\le b\le0.8$, the difference is concave,
+so it suffices to check the two endpoints. Multiplying by
+$(b-\xi_U)/b$ and using $\min\{b,\theta\}\le b$ gives the
+desired bound. If $\mu=0$, the right-hand side is nonpositive.
+
+Let $s_Pq_P$ denote the unconditional expected credit of $P$,
+where $q_P=0$ for untested regions. Summing over the candidates
+and using $\sum_U\xi_U\le e/2$ and
+$\PP(T[P]\text{ is connected})\ge1-e/2$, we obtain
+\[
+q_P\ \ge\ \frac{(1-e/2)(A_P-e/2)}{9(3+e)}.
+\]
+If $A_P<e/2$, this follows directly from $q_P\ge0$.
+For $e\le0.2$, we have $9(3+e)/(1-e/2)\le32$, so
+$A_P\le e/2+32q_P$. For $0.2<e<2$,
+we claim that $A_P\le2e+32q_P$. We may assume that $A_P>2e$.
+Since $A_P\le\sum_U b_U=2+e$, it suffices, by linearity in
+$A_P$, to check the bound at $2e$ and $2+e$ after substituting
+the above lower bound on $q_P$. The first case is immediate,
+and the second reduces to $32(1+e/4)\ge9(3+e)$.
+
+If $r\notin P$ and $e(P)\ge2$, we use $A_P\le2+e(P)$ directly.
+Thus, $A_P\le32q_P+\phi(e(P))$ whenever $r\notin P$. For a
+proper region containing $r$, we have
+$A_P\le2+e(P)\le2.1+\phi(e(P))$, and $A_V=0$.
+
+By the hypothesis of Lemma~\ref{lem:exterior} and $\EE c(T)=1$,
+we have $\sum_Ps_Pq_P<\eps$. At each price, at most one region
+contains $r$, so the terms $2.1s_P$ contribute at most $2.1S_0$.
+Finally, each proper region is a child of a region of higher
+price. Multiplying the bounds on $A_P$ by $s_P$ and summing over
+all regions therefore gives~\eqref{eq:exterior}. \qed
+%% ---------- end s4-exterior.tex ----------
+%% ---------- begin s5-removal.tex ----------
+\section{Recursive removal}\label{sec:removal}
+
+We now describe the construction of $\mathcal{T}_3$. In
+Section~\ref{sec:exterior}, we relied on the presence of a
+sampled edge leaving a region to obtain an odd cut. Here, we
+construct a new spanning tree $G$ and choose which edges to
+reserve so as to obtain the required parity.
+
+The main step is to remove two adjacent vertices of $G_P$.
+This may leave several connected components. We only require
+one of them to be adjacent to both vertices, and we connect
+each of the remaining components separately. For the analysis in Section~\ref{sec:bundles}, we will
+also need a bound on the total $x$-value of the edges from the
+remaining children to the removed pairs. The following lemma
+relates this quantity to the saving from the removals.
+
+\begin{lemma}[Recursive removal]\label{lem:removal}
+Let $i$ range over the pairs removed by the procedure below.
+For a pair removed in a region $P$, let $s_i:=s_P$ and let
+$\kappa_i$ and $\omega_i$ denote its saving rate and weight,
+respectively. Put $W:=\sum_i s_i\omega_i$. The spanning tree
+$G$, the reserved edges and their forbidden sets satisfy the
+hypothesis of Lemma~\ref{lem:pricing}, and
+\begin{equation}\label{eq:removal-cost}
+c(G)\ \le\ 1+\rho\sum_is_i(\omega_i+\kappa_i).
+\end{equation}
+Consequently, the saving relative to $3/2$ is at least
+\begin{equation}\label{eq:saving}
+\sum_is_i\bigl((1-\rho)\kappa_i-\rho\,\omega_i\bigr)\ \ge\ \Bigl(\frac{(1-\rho)d}{1+d}-\rho\Bigr)W .
+\end{equation}
+In particular, the total cut mass of the removed pairs, weighted by their prices, is at most $2W$.
+\end{lemma}
+
+\subsection{Removing a pair}\label{sec:pair}
+For each region $P$, we start with the graph $G_P$ of interval
+links on its children. As before, we identify a collection of
+children with their union. In a current connected component $C$,
+consider an ordered pair of adjacent vertices $U,V'$ and a
+component $C_0$ of $C-\{U,V'\}$ adjacent to both.
+
+We would like any join edge between $U$ and $C_0$ to be able
+to replace the edge we reserve. Thus, the forbidden edges
+leaving $U$ are those going to $V'$ or to a vertex outside
+$U\cup V'\cup C_0$. Let
+\[
+z=x(U,V'),\qquad b=x\bigl(U,\,V\setminus(U\cup V'\cup C_0)\bigr).
+\]
+The total $x$-value of the forbidden edges is $z+b$. Accordingly,
+we define the \emph{saving rate} of the pair to be
+$\kappa:=1-z-b$.
+
+When we remove $U,V'$, the remaining children lose their
+links to this pair. The total $x$-value of these links is at
+most $x(\delta(U\cup V'))$. We would therefore like the
+saving from a pair to be large compared with its cut value.
+We assign to the pair the \emph{weight}
+\[
+\omega=\tfrac12x(\delta(U\cup V'))+b=1+\kappa+2b+\tfrac12\bigl(e(U)+e(V')\bigr).
+\]
+The additional term $b$ cancels the $-b$ in $\kappa$, giving
+$\omega+\kappa=\tfrac12x(\delta(U\cup V'))+1-z$, the quantity
+that appears in the bound on the cost of $G$ in
+Section~\ref{sec:removal-cost}. Since $C_0$ is nonempty, the
+subtour cut inequality for $U\cup V'$ gives $\omega\ge1$.
+We may remove the pair if
+\begin{equation}\label{eq:removal-test}
+\kappa\ \ge\ \frac{d}{1+d}\,\omega,\qquad\text{equivalently}\qquad
+\kappa\ \ge\ d\Bigl(1+2b+\tfrac12\bigl(e(U)+e(V')\bigr)\Bigr).
+\end{equation}
+By~\eqref{eq:saving}, if we save little, then $W$ is small.
+Since $x(\delta(U\cup V'))\le2\omega$, this also bounds the
+total $x$-value of the links lost by the remaining children,
+weighted by the corresponding prices.
+
+Among all choices satisfying~\eqref{eq:removal-test} in the
+current components of $G_P$, we choose one with maximum $\kappa$.
+We call a removal \emph{fast} if $\kappa\ge0.2$ and \emph{slow}
+otherwise. In particular, we never make a slow removal when a
+fast one is possible. We use this priority rule in
+Appendix~\ref{app:priority} to bound how many of the remaining
+children lose a neighbor to a slow removal.
+
+We continue until no eligible choice remains. At removal $i$,
+we reserve one edge $e_i$, chosen as described below, and set
+\[
+U_{e_i}:=U,\qquad S_{e_i}:=E(U,C_0),\qquad
+B_{e_i}:=\delta(U)\setminus E(U,C_0).
+\]
+In particular, $x(B_{e_i})=z+b=1-\kappa_i$.
+
+\subsection{The tree and its parity}\label{sec:tree-parity}
+We process the regions from the top down. Within each region,
+we consider the pairs in the order in which they were removed.
+If no pair was removed in a component, we connect its vertices
+by Kruskal's algorithm.
+
+Suppose that the removal of $U,V'$ from $C$ leaves components
+$C_0,C_1,\ldots,C_{h-1}$, where $C_0$ is the component chosen
+at this removal. For each $j\ge1$, we connect $C_j$ to $V'$ by
+a cheapest interval link if one exists. Otherwise, we connect
+it to $U$ by a cheapest interval link, which exists since $C$
+is connected. We also choose a cheapest link $UV'$ and a
+cheapest interval link $V'A$ with $A\in C_0$. These $h+1$ links
+form a tree on $U,V'$ and the $h$ components. Recursing within
+the components and adding a zero-cost spanning tree in each
+zero-cost cell gives a spanning tree $G$.
+
+It remains to decide which of $UV'$ and $V'A$ to reserve.
+Let $m$ be the number of edges already kept that cross the
+cut of $U$, including the links just chosen for $C_j$, $j\ge1$.
+Of the two links, only $UV'$ crosses this cut. To make the
+final count odd, we choose as follows.
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+$m \bmod 2$ & Keep & Reserve & Final count at $U$\\
+\midrule
+$0$ & $UV'$ & $V'A$ & $m+1$\\
+$1$ & $V'A$ & $UV'$ & $m$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Let $D$ consist of the reserved edges $e_i$ and put $F:=G-D$. Later
+decisions stay inside the remaining components or individual children,
+so $|\delta_F(U_{e_i})|$ is odd. Note that the reserved edge $e_i$
+need not have an endpoint in $U_{e_i}$. When $m$ is even, we reserve
+$V'A$ and keep $UV'$, as shown in Figure~\ref{fig:parity}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  piece/.style={draw,rounded corners=3pt,minimum width=1.0cm,minimum height=0.55cm,fill=blue!6},
+  kept/.style={line width=0.9pt}, resv/.style={densely dotted,line width=1.1pt,red!70!black},
+  jn/.style={dashed,line width=0.9pt,teal!70!black}]
+\begin{scope}
+\node[piece] (U) at (0,0) {$U$}; \node[piece] (V) at (1.8,0) {$V'$}; \node[piece] (C) at (3.6,0) {$C_0$};
+\draw[kept] (U)--(V); \draw[resv] (V)--(C);
+\draw[jn] (U) to[bend left=45] node[above,black] {\small join} (C);
+\node at (1.8,-0.9) {$m$ even};
+\end{scope}
+\begin{scope}[xshift=6.2cm]
+\node[piece] (U) at (0,0) {$U$}; \node[piece] (V) at (1.8,0) {$V'$}; \node[piece] (C) at (3.6,0) {$C_0$};
+\draw[resv] (U)--(V); \draw[kept] (V)--(C);
+\draw[jn] (U) to[bend left=45] node[above,black] {\small join} (C);
+\node at (1.8,-0.9) {$m$ odd};
+\end{scope}
+\end{tikzpicture}
+\caption{The solid edge remains in $F$ and the dotted edge is $e_i$.
+If $e_i\notin D(J)$, the join must contain an edge from $U$ to $C_0$
+(dashed). Together with the solid edge, it connects all three sets
+in either case.}\label{fig:parity}
+\end{figure}
+
+Fix an $\odd(F)$-join $J$. We verify connectivity of $F+J+2D(J)$ from
+the bottom of the hierarchy up, considering the removals in each region
+in reverse order. At removal $i$, the children $U,V'$ and the components
+$C_0,\dots,C_{h-1}$ are each internally connected by induction. If
+$e_i\in D(J)$, the two copies of $e_i$ together with the retained link
+connect $U,V'$ and $C_0$. Otherwise, $J$ contains an edge in
+$S_{e_i}=E(U,C_0)$, which together with the retained link connects the
+same three sets. Each $C_j$ with $j\ge1$ has its own retained attachment.
+This proves the hypothesis of Lemma~\ref{lem:pricing}.
+Algorithm~\ref{alg:removal} summarizes the construction. It uses only $c$ and $x$.
+
+\begin{algorithm}[ht]
+\caption{Recursive removal}\label{alg:removal}
+\KwIn{The costs $c$, the subtour solution $x$ and the regions with their graphs $G_P$ of interval links.}
+\KwOut{A spanning tree $G$ with reserved links, test shores and forbidden sets.}
+\ForEach{region $P$ of positive price, from the top down}{
+Start with the single component $G_P$\;
+\While{some current component $C$ has an ordered adjacent pair $U,V'$ and a component $C_0$ of
+$C-\{U,V'\}$ adjacent to both that pass the test~\eqref{eq:removal-test}}{
+Take such a choice with largest $\kappa$, and let $C_0,C_1,\dots,C_{h-1}$ be the components of
+$C-\{U,V'\}$\;
+For each $j\ge1$ keep a cheapest interval link from $C_j$ to $V'$ if one exists, and otherwise a cheapest
+interval link from $C_j$ to $U$\;
+Choose a cheapest link $UV'$ and a cheapest interval link $V'A$ with $A\in C_0$. Let $m$ count the links
+kept so far that cross $U$. If $m$ is even, keep $UV'$ and reserve $V'A$. Otherwise keep $V'A$ and reserve
+$UV'$\;
+Let $e_i$ be the edge reserved at the $i$-th removal. Record $U_{e_i}=U$ and
+$B_{e_i}=\delta(U)\setminus E(U,C_0)$. Replace $C$ by $C_0,\dots,C_{h-1}$\;
+}
+Connect each remaining component by Kruskal's algorithm\;
+}
+Add free trees inside the zero-cost cells. Return the tree $G$ of kept and reserved links\;
+\end{algorithm}
+
+\subsection{Cost}\label{sec:removal-cost}
+We now prove~\eqref{eq:removal-cost} by comparing, at each
+threshold $t$, the number of edges of $G$ of cost at least $t$
+with the total $x$-value of such edges.
+
+Fix $I\in\mathcal{I}$ and $s(I)<t\le(1+\rho)s(I)$. We call
+links of cost at least $t$ \emph{high} and the remaining links
+\emph{low}. For a component $C$ considered in a region $P$
+of price $s(I)$, let $E_C$ denote all labels between distinct
+children of $P$ in $C$. We claim that the number of high tree
+links used inside $C$ at this price is at most
+\begin{equation}\label{eq:high-links}
+x(\text{high labels of }E_C)+\tfrac12e(C)_++\sum_{\substack{i:\,s_i=s(I)\\i\text{ removed inside }C}}(\omega_i+\kappa_i).
+\end{equation}
+We prove the claim by induction on the number of children in
+$C$. Suppose first that we connect $C$ by Kruskal's algorithm.
+If the low links induce $k$ components, we use $k-1$ high
+links. For $k=1$ the claim is immediate. Otherwise, the sum
+of the cut values of these components is at least $2k$ and
+at most $x(\delta(C))+2x(\text{high labels of }E_C)$, which
+gives~\eqref{eq:high-links}.
+
+Suppose now that we remove $U,V'$ from $C$. Let $X$ be the set
+of labels between distinct parts of the partition
+$U,V',C_0,\ldots,C_{h-1}$ of $C$. Summing the cut values gives
+\[
+\tfrac12\sum_je(C_j)-\tfrac12e(C)=x(X)-(h+1)-\tfrac12\bigl(e(U)+e(V')\bigr).
+\]
+Let $\ell$ be the number of low links among the $h+1$ links
+chosen at this removal. We add $h+1-\ell$ to the inductive
+bounds for the components $C_j$. Since each $C_j$ is a proper
+subset of $V$, we have $e(C_j)_+=e(C_j)$. Using the above
+identity and $e(C)\le e(C)_+$, it remains to show that
+$\omega+\kappa$ is at least
+\[
+x(\text{low labels of }X)-\ell-\tfrac12\bigl(e(U)+e(V')\bigr).
+\]
+There are no low links between distinct components $C_j$.
+If there is a low link between $U$ and $V'$, we choose one,
+and its contribution to $\ell$ is at least the total $x$-value
+of all such links, since $z\le1$. The low links from $U$ to
+the components have total $x$-value at most $2+e(U)-z$.
+
+Similarly, the low links from $V'$ to the components have
+total $x$-value at most $2+e(V')-z$. If any such link exists,
+we choose at least one by our rule for attaching the components.
+After subtracting its contribution to $\ell$, we obtain the
+bound $1+e(V')-z$. This bound also holds if there is no such
+link, since $z\le1$. The expression above is therefore at most
+\[
+3-2z+\tfrac12\bigl(e(U)+e(V')\bigr)=\omega+\kappa,
+\]
+as desired.
+
+We apply~\eqref{eq:high-links} with $C=P$ and sum over all
+regions of price $s(I)$, taking the sum to be zero if there
+are none. The regions of higher price contribute exactly
+$k_{(1+\rho)s(I)}-1$ tree links. By the cut calculation in
+Section~\ref{sec:hierarchy}, the $x$-value of the edges between
+distinct cells of $\cP_{(1+\rho)s(I)}$ covers this number and
+half the sum of the positive excesses of these cells. This
+accounts for all the terms $e(P)_+/2$. The high labels counted
+inside the cells are disjoint from these edges, and the regions
+of lower price contribute no high links. Hence
+\[
+|\{f\in E(G):c_f\ge t\}|
+\le x(\{f\in E:c_f\ge t\})+\sum_{i:\,s_i=s(I)}(\omega_i+\kappa_i).
+\]
+
+Integrating over $s(I)<t\le(1+\rho)s(I)$ and summing over $I\in\mathcal{I}$
+charges each removal only through its own price interval of length
+$\rho s_i$. This proves~\eqref{eq:removal-cost}. Since $c_{e_i}\ge s_i$ and
+$\kappa_i\ge0$ by~\eqref{eq:removal-test}, the saving from the edge
+reserved at removal $i$ satisfies
+\[
+c_{e_i}\bigl(1-x(B_{e_i})\bigr)=c_{e_i}\kappa_i\ge s_i\kappa_i.
+\]
+Combining Lemma~\ref{lem:pricing} with~\eqref{eq:removal-cost} gives the
+first bound in~\eqref{eq:saving}, and the second follows
+from~\eqref{eq:removal-test}. Finally $\omega_i\ge\frac12x(\delta(U\cup V'))$
+at every removed pair, which gives the bound $2W$ on the weighted cut mass.
+This proves Lemma~\ref{lem:removal}. \qed
+%% ---------- end s5-removal.tex ----------
+%% ---------- begin s6-statements.tex ----------
+\section{Failed deletions give sibling bundles}\label{sec:bundles}
+
+Suppose that $\Delta<\eps$ and neither $\mathcal{T}_2$ nor
+$\mathcal{T}_3$ gives the desired saving. By
+Lemmas~\ref{lem:exterior} and~\ref{lem:removal}, we then have
+two bounds on the same hierarchy of regions. We show that
+together they yield a near-integral certificate in the sense
+of Definition~\ref{def:certificate}.
+
+\begin{proposition}[Sibling bundles]\label{prop:bundles}
+Suppose that $\Delta<\eps$,~\eqref{eq:exterior} holds and the
+sum on the left-hand side of~\eqref{eq:saving} is less than
+$\eps$. Then the price hierarchy gives a near-integral
+certificate satisfying~\eqref{eq:cert-params}. In particular,
+$\sum_h b_h\ge0.936$ at scale $L=1$.
+\end{proposition}
+
+To see where the bundles come from, consider a child $U$ that
+remains after the removals. Suppose that $e(U)$ is small and
+that almost all of $x(\delta(U))$ goes to the remaining neighbors
+of $U$ in $G_P$. If $U,V'$ form an adjacent pair for which
+$C_0$ contains all the other remaining neighbors of $U$, then
+$b$ in Section~\ref{sec:pair} is small. Provided $e(V')$ is
+also small, failure of~\eqref{eq:removal-test} implies that
+$x(U,V')$ is close to one.
+
+In Appendix~\ref{app:bundles}, we show how to assign distinct
+incident edges to such children in the remaining cyclic blocks.
+We bound the number of children that lose a useful neighbor
+during the removals and the number of assigned pairs that fail
+the excess bounds in Definition~\ref{def:certificate}.
+For this we use
+\eqref{eq:budget-e}, \eqref{eq:budget-g}, the bound on $W$
+from~\eqref{eq:saving} and the exterior bound~\eqref{eq:exterior}.
+
+\section{The ordinary join under a near-integral certificate}\label{sec:certificate}
+
+We return to the original scale, multiplying the costs and the
+price floors by $L$. We now show that, given a near-integral
+certificate, the ordinary minimum-cost $\odd(T)$-join used to
+construct $\mathcal{T}_1$ gives the desired saving.
+
+\begin{lemma}[Near-integral certificate]\label{lem:certificate}
+Suppose there is a certificate as in Definition~\ref{def:certificate}
+satisfying~\eqref{eq:cert-params}, with the same root $r$ as in
+Section~\ref{sec:sample}. In particular, $\sum_h b_h\ge0.936\,L$.
+Under exact sampling, if $J$ is a minimum-cost $\odd(T)$-join, then
+\[
+\EE\bigl[c(T)+c(J)\bigr]\ \le\ \bigl(\tfrac32-1.01\cdot10^{-7}\bigr)L .
+\]
+\end{lemma}
+
+Recall that $x/2$ gives an upper bound of $L/2$ on the cost
+of $J$. To improve this bound, we identify two nearly tight cuts
+separating the children of each marked bundle. We would like
+to decrease the entries of $x/2$ on the bundle when $T$ crosses
+both cuts an even number of times. The difficulty is that the
+same edges may cross other cuts that $T$ crosses an odd number
+of times, as in Figure~\ref{fig:clean-discount}.
+
+We use an optimal dual solution to the minimum join problem
+to bound the cost of these violations. In particular, the sum
+of the dual variables of all cuts crossed by an edge is at most
+its cost. This allows us to use a second tree, sampled
+independently of $T$, to account for several cuts together.
+
+Throughout this section and Appendix~\ref{app:certificate} we set
+\begin{equation}\label{eq:params-cert}
+t=0.00025,\qquad p=0.115,\qquad u=a+\gamma=0.020,\qquad \kappa=1.23,\qquad \beta=\frac{t}{4+2t},
+\end{equation}
+so that $t$ no longer denotes a price threshold and $\kappa$ no longer denotes a saving rate. We orient cuts by
+the shore avoiding $r$. In probability calculations we retain the split root labels.
+
+\subsection{Selecting an exterior pair}\label{sec:ov-pair}
+We use a variant of the exterior-pair argument
+of~\cite[Proposition~5.6]{KKOG21}. In addition to requiring one
+edge on each side of a partition of $\delta(P)$, we need to
+exclude a prescribed set of edges and bound the conditional
+probability of selecting each remaining edge. We prove the
+following lemma in Appendix~\ref{app:pair}.
+
+\begin{lemma}[Exterior pair]\label{lem:pair}
+Let $\emptyset\ne P\subseteq V\setminus\{r\}$ with
+$x(\delta(P))\le2.02$. Partition $\delta(P)$ into $A,B$ with
+$x(A),x(B)\le1.01$. Let $D\subseteq\delta(P)$ satisfy
+$x(D)\le\tau=0.02075$ and $x(D\cap A),x(D\cap B)\le0.01075$.
+There is an event $\cA_P$ of probability $p=0.115$ on which
+$T[P]$ is connected and the only two edges of $T$ leaving $P$
+are one in $A\setminus D$ and one in $B\setminus D$.
+
+Conditioned on $\cA_P$, the distribution of $T[P]$ is the same
+as when we condition only on its connectivity, and $T[P]$ is
+independent of the two exterior edges. Moreover, for every
+$f\in\delta(P)$,
+\[
+\PP(f\in T\mid\cA_P)\le\kappa x_f,\qquad \kappa=1.23.
+\]
+After testing connectivity and checking that there is exactly
+one edge on each side, the acceptance rule uses only the two
+labels and an independent random choice.
+\end{lemma}
+
+\subsection{Outline of the proof of Lemma~\ref{lem:certificate}}\label{sec:cert-outline}
+Let $\cH$ be the union of the marked bundles. Since the bundles
+are edge-disjoint, $x(h)\ge1-a/2$ for each $h$ and
+$\sum_h b_h\ge(1-\lambda)L$, we have
+\begin{equation}\label{eq:L0}
+L_0:=c\bigl(x|_{E\setminus\cH}\bigr)\ \le\ \bigl(1-(1-a/2)(1-\lambda)\bigr)L\ \le\ 0.072\,L .
+\end{equation}
+We call a nonempty set $S\subseteq V\setminus\{r\}$ \emph{small}
+if $x(\delta(S))\le2+t$. For a marked bundle $k=E(A_k,B_k)$,
+consider the small sets containing $A_k$ and disjoint from $B_k$.
+As we show in Appendix~\ref{app:small}, these sets form a
+chain. Let $U_k^1$ be its largest member, or $A_k$ if the chain
+is empty. We define $U_k^2$ by interchanging $A_k$ and $B_k$.
+We call $U_k^1,U_k^2$ the \emph{extremal shores} of $k$ and
+let $W_k:=U_k^1\cup U_k^2$.
+
+For each $k$, we apply Lemma~\ref{lem:pair} to $W_k$ as in
+Appendix~\ref{app:discounts}. On the resulting event $\cA_k$,
+there is one edge from each extremal shore to $V\setminus W_k$.
+If both shores induce trees in $T$, exactly one edge joins
+them, since $T[W_k]$ is a tree. In this case, $T$ crosses
+each of their cuts exactly twice.
+
+We decrease $x_e/2$ by $\sigma_e=\beta x_e\one_{\cA_k}$ for each
+$e\in k$, and set $\sigma_e=0$ outside $\cH$. Let $z=x/2-\sigma$.
+If $x(\delta(S))\ge2+t$, then
+$z(\delta(S))\ge(1/2-\beta)(2+t)=1$. Thus, only small cuts can
+violate the join inequalities. Let $p_S$ be optimal dual variables
+for the minimum join problem, setting $p_S=0$ if $T$ crosses
+$\delta(S)$ an even number of times. By~\eqref{eq:join-dual},
+\[
+c(\text{minimum join})\ \le\ c(z)+\sum_{S\text{ small, below top}}p_S\,\sigma(\delta(S)),
+\]
+where the top set $V\setminus\{r\}$ has no discounted edge on
+its boundary. The expected discount is
+$\EE\,c(\sigma)=\beta p(L-L_0)$.
+
+To bound the second term, consider a small shore $S$ below
+the top. For a marked bundle $h$, suppose that $S$ contains
+$A_h$, avoids $B_h$ and
+can be enlarged to a small shore $S'$ that still avoids $B_h$.
+If an independent reference tree induces trees on $C_h$ and
+$S'$, it must cross $\delta(S)$ at least twice, once between
+$A_h$ and $B_h$ and once between $S$ and $S'\setminus S$.
+
+We say that $S$ \emph{splits} a node $P$ if it meets $P$ but
+does not contain it. Let $P$ be an inclusion-wise minimal
+node split by $S$. We call the edges between $S\cap P$ and
+$P\setminus S$ the \emph{interface} at $P$. We can obtain
+two crossings as above if we can enlarge $S$ without changing
+$S\cap P$, or if $S$ has two distinct minimal splits.
+
+This leaves the shores with a unique minimal split that
+admit neither kind of enlargement. We call these shores
+\emph{terminal}. Figures~\ref{fig:two-chains} and~\ref{fig:witnesses}
+illustrate the two kinds of enlargement and the three
+nonterminal cases, respectively.
+
+We account separately for discounts
+that fail the connectivity tests in Appendix~\ref{app:nonterminal}.
+We also treat some nonterminal shores together with the
+terminals, as specified in Appendix~\ref{app:defer}. We obtain
+the following bounds on the expected contributions to the
+second term.
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Failed tests and remaining nonterminals & $0.003972\,\beta L$\\
+Terminals and deferred shores assigned to bundles & $0.8775\,\beta p\,(L-L_0)$\\
+Terminals with unmarked interfaces & $0.9013\,\beta p\,L_0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+For the first bound, consider the event that the reference
+tree crosses $\delta(S)$ exactly twice. The path in this tree
+between the endpoints of any edge in $\delta(S)$ uses exactly
+one of the two crossing edges. This partitions $\delta(S)$
+into two classes. If $T$ crosses the cut an odd number of
+times, at least one class contains either no edge or at least
+two edges of $T$.
+
+For the other two bounds, we group up to two shores whose
+cuts share an edge. Its cost bounds the sum of their dual
+prices. Thus, we can pay for both shores using the larger
+of their discounts on odd cuts (Figure~\ref{fig:shared-dual}).
+By~\eqref{eq:L0}, the saving on the join in units of $L$ is at least
+\[
+\beta\Bigl(0.115\bigl(0.1225\,(1-0.072)-0.9013\cdot0.072\bigr)-0.003972\Bigr)\ >\ 1.01\cdot10^{-7}.
+\]
+Adding $\EE\,c(T)=L$ proves Lemma~\ref{lem:certificate}. The definitions and the three estimates are given in
+Appendix~\ref{app:certificate}.
+%% ---------- end s6-statements.tex ----------
+%% ---------- begin s8-precision.tex ----------
+\section{Sampling precision, running time and proof of Theorem~\ref{thm:main}}\label{sec:precision}
+
+We first consider exact sampling. If $L=0$ or $\Delta\ge\eps$,
+the initial tour suffices. Otherwise, suppose that neither
+$\mathcal{T}_2$ nor $\mathcal{T}_3$ saves at least $\eps L$
+in expectation relative to $3L/2$. At scale $L=1$,
+Lemma~\ref{lem:exterior} gives~\eqref{eq:exterior} and
+Lemma~\ref{lem:removal} implies that the left-hand side
+of~\eqref{eq:saving} is less than $\eps$.
+By Proposition~\ref{prop:bundles}, we obtain a near-integral
+certificate. Returning to the original scale,
+Lemma~\ref{lem:certificate} gives an expected saving of at least
+$1.01\cdot10^{-7}L>\eps L$ for $\mathcal{T}_1$.
+
+Thus, under exact sampling, the expected cost of the cheapest
+tour is at most $(3/2-\eps)L$. Moreover, since we always compare
+with $\mathcal{T}_0$, the output cost lies in $[0,3L/2]$ for
+every outcome. It therefore suffices to bound the total variation
+distance between the distribution we sample from and the exact
+distribution.
+
+\subsection{From marginals to the tree law}\label{sec:tv}
+We restrict attention to the $m$ edges of positive marginal on
+$V\setminus\{r\}$. The following lemma allows us to control the
+error in the distribution by controlling the error in the marginals.
+
+\begin{lemma}\label{lem:tv}
+Let $P_0,P_1$ be two product-weighted spanning tree distributions
+with positive weights on the same $m$ edges and marginal vectors
+$y_0,y_1$, respectively. Then
+\[
+\dtv(P_0,P_1)\ \le\ \frac{m-1}{2}\,\|y_1-y_0\|_1 .
+\]
+\end{lemma}
+
+\begin{proof}
+For $v\in[0,1]$, let $P_v$ be the distribution obtained by
+interpolating linearly between the two vectors of log weights.
+Order the edges by nonincreasing change in log weight from $P_0$
+to $P_1$ and let $F_j$ consist of the first $j$ edges. Write
+$N(F)=|T\cap F|$. The derivative with respect to $v$ of the
+logarithm of the unnormalized weight of a tree $T$ is
+\[
+\Psi(T)=\text{constant}+\sum_{j<m}d_jN(F_j),
+\]
+where $d_j\ge0$ is the difference between the changes at positions
+$j$ and $j+1$. The constant term is independent of $T$ since all
+trees have the same size. Differentiating, we obtain
+$P_v'(T)=P_v(T)(\Psi(T)-\EE_v\Psi)$. For $j\le k$, the counts
+on $F_j$ and $F_k$ have nonnegative covariance, since the counts
+on $F_j$ and the complement of $F_k$ have nonpositive covariance
+by negative correlation. Thus, for $\mu_j(v)=\EE_v N(F_j)$,
+\[
+\mu_j'(v)=\Cov_v\bigl(N(F_j),\Psi\bigr)\ \ge\ d_j\Var_vN(F_j).
+\]
+For an integer count $Z$ and an independent copy $Z'$,
+$\EE|Z-\EE Z|\le\EE|Z-Z'|\le\EE(Z-Z')^2=2\Var Z$. Consequently
+\[
+\frac12\sum_T|P_v'(T)|\ \le\ \sum_{j<m}d_j\Var_vN(F_j)\ \le\ \sum_{j<m}\mu_j'(v).
+\]
+Integrating over $v\in[0,1]$ proves the claim, since
+$\mu_j(1)-\mu_j(0)\le\|y_1-y_0\|_1/2$ for each $j$.
+\end{proof}
+
+The bound extends to the exact maximum-entropy law at a boundary point by the limit argument in
+Section~\ref{sec:sample}.
+
+\subsection{Rational weights}\label{sec:rational}
+We set $\alpha=10^{-14}/m^2$ and initialize all weights $w_e$
+to one. As long as some marginal exceeds $x_e+\alpha$, we
+divide the corresponding weight by $1+\alpha$. Consider the potential
+\[
+\Phi=\log\sum_T\prod_{e\in T}w_e-\sum_ex_e\log w_e.
+\]
+Initially, $\Phi\le m\log 2$. Moreover, $\Phi\ge0$ since the
+restriction of $x$ to these edges is a convex combination of
+spanning trees. The derivative with respect to $\log w_e$ is
+the current marginal of $e$ minus $x_e$, and the second
+derivative is the variance of the edge indicator, which is at
+most one. Thus, each update decreases $\Phi$ by at least
+$h\alpha-h^2/2\ge\alpha^2/4$, where $h=\log(1+\alpha)\in[\alpha/2,\alpha]$.
+There are therefore at most
+$4m\log(2)/\alpha^2$ updates. The weights have polynomial bit
+length, and we can compute all marginals exactly in polynomial
+time using the matrix-tree theorem. At termination, the total
+positive marginal error is at most $m\alpha$. Since the two
+marginal vectors have the same sum, Lemma~\ref{lem:tv} gives
+a total variation distance of at most $m^2\alpha=10^{-14}$.
+
+We sample by successive deletion and contraction, again using
+the matrix-tree theorem. We round the probabilities of the
+binary choices, including those for the two root attachments,
+to dyadic rationals with total error at most $10^{-13}/2$,
+keeping zero and one exact. This requires polynomially many
+bits. The activation coins are fair. Coupling the choices one
+at a time and including the error in the tree distribution
+gives a total variation distance of at most $10^{-13}$.
+
+\subsection{Proof of Theorem~\ref{thm:main}}\label{sec:proof-main}
+The case $L=0$ is immediate. Since the output cost is at most
+$3L/2$ for every outcome, the sampling error increases the
+expected cost by at most $(3L/2)10^{-13}$. Thus, the expected
+saving in units of $L$ is at least
+\[
+1.00001\cdot10^{-7}-1.5\cdot10^{-13}=1.0000085\cdot10^{-7}\ >\ 10^{-7}.
+\]
+For fixed $\rho$, we can find the shift $t_0$ and all intervals
+containing a positive edge cost in polynomial time by
+Section~\ref{sec:hierarchy}.
+There are at most $|V|-1$ regions of positive price. Each
+removal deletes two children, and we can enumerate all eligible
+choices using polynomially many graph searches. The remaining
+steps use contractions, connectivity tests, spanning trees and
+minimum-cost joins. The reference tree, the dual variables and
+the exterior-pair events of Section~\ref{sec:certificate} are
+used only in the analysis. This proves the first statement of
+Theorem~\ref{thm:main}. Since we can separate the subtour
+constraints by minimum cuts, we can also find an optimal
+subtour solution in polynomial time.
+
+Finally, let $c$ be a real metric and $x$ a feasible subtour
+solution. Since the metric cone and the subtour polytope are
+defined by rational inequalities, there are rational pairs
+$(c_k,x_k)$ of the same kind converging to $(c,x)$. For each
+$k$, some tour has cost at most
+$\bigl(\frac32-10^{-7}\bigr)c_k(x_k)$ under $c_k$. There are
+only finitely many tours, so one of them occurs infinitely
+often. By continuity, its cost under $c$ is at most
+$\bigl(\frac32-10^{-7}\bigr)c(x)$. \qed
+%% ---------- end s8-precision.tex ----------
+
+\section{Conclusion}\label{sec:discussion}
+
+We gave a randomized polynomial-time algorithm for metric TSP
+whose expected cost is at most $(3/2-10^{-7})L$. The main idea
+is to decide which edges to delete before finding the join and
+to account for the cost of restoring connectivity in the join
+objective. When neither deletion procedure gives the desired
+saving, the resulting near-integral certificate allows us to
+bound the cost of the ordinary join. The reference tree and
+the exterior-pair events are used only in the analysis.
+
+It would be interesting to derandomize our algorithm and to
+combine double-edge deletion with the optimization over join
+polytopes used for graphic TSP in~\cite{GST26}.
+
+\section*{Acknowledgements}
+\noindent\textbf{AI methodology.}
+
+The main approach of combining maximum-entropy spanning-tree
+sampling with the deletion of doubled edges is due to the
+authors, drawing on their work on removable systems for graphic
+TSP~\cite{GST26}. The authors also proposed using recursive
+removal to construct removable systems and treating the
+near-integral case separately when the deletion procedures
+fail to yield the desired improvement.
+
+The authors used OpenAI's ChatGPT (GPT-6 Astra, GPT-6.2,
+and GPT-6.3) extensively in developing the algorithms and
+their analysis. In particular, ChatGPT contributed to the
+development of the two procedures for choosing reserved edges
+described in Sections~\ref{sec:exterior} and~\ref{sec:removal},
+the use of the hierarchy induced by Kruskal's algorithm,
+and the reduction to the near-integral case. It also developed
+substantial parts of the mathematical arguments and optimized
+the quantitative estimates leading to the approximation
+guarantee in Theorem~\ref{thm:main}.
+
+AI tools were also used to check the proofs and to draft
+and revise the manuscript.
+
+\noindent\textbf{Lean formalization.}\par
+Our Lean proof builds on \href{https://doi.org/10.5281/zenodo.23341600}{\texttt{TSPGap}}. We thank Troy Lee for developing the library and formalizing Song's integrality-gap bound~\cite{Song26}, and Mahdi JafariRaviz for \href{https://github.com/mahdi-jfri/tcs-formalizations/tree/de5f8b803154097eba0df93ef1b5318edfb684fb/TSPGap}{porting the library to Lean~4.36}.
+%% ---------- begin refs.tex ----------
+\bibliographystyle{alpha}
+\bibliography{references}
+%% ---------- end refs.tex ----------
+
+\appendix
+%% ---------- begin appA-bundles.tex ----------
+\section{Finding the sibling bundles: proof of Proposition~\ref{prop:bundles}}\label{app:bundles}
+
+We work at scale $L=1$ and assume that $\Delta<\eps$, that~\eqref{eq:exterior} holds and that the sum on
+the left-hand side of~\eqref{eq:saving} is less than $\eps$. We will assign a price floor of $s_P$ to each bundle
+we mark in a region $P$ and bound the loss relative to its credit $w(P)$.
+
+\subsection{Budgets}\label{app:budgets}
+By~\eqref{eq:saving}, $W<7.5\cdot10^{-5}$. Let $N_f$ be the sum of the prices of the fast pairs, i.e., those
+with $\kappa_i\ge0.2$. Every summand in~\eqref{eq:saving} is nonnegative by~\eqref{eq:removal-test}.
+For a fast pair the coefficient of $s_i$ is at least $0.2-3\rho-\rho(e(U)+e(V'))/2$, since
+$\omega_i+\kappa_i=3-2z+(e(U)+e(V'))/2$. Thus~\eqref{eq:budget-e} gives
+\[
+N_f\ \le\ \frac{\eps+\rho H}{0.2-3\rho}\ <\ 1.08\cdot10^{-6}.
+\]
+
+\subsection{The graph left by the removals}\label{app:left}
+For the analysis, we also discard each child $U$ that remains after the removals and has $e(U)>58$.
+For each region $P$, let $\Go=\Go_P$ be the subgraph of $G_P$ induced by the remaining children. Write
+\[
+z_{UV'}=x(U,V')\quad(UV'\in\Go),\qquad \ell_U=2+e(U)-\sum_{V'\sim U}z_{UV'} .
+\]
+Here $z_{UV'}$ includes all labels between the two children. We call $\ell_U$ the \emph{missing incidence}
+of $U$. It consists of the exterior mass $b_U$ and the $x$-value of the links from $U$ to removed or
+discarded children and to remaining nonneighbors. The latter links have cost at least $(1+\rho)s_P$.
+
+We weight the contribution of each region $P$ by $s_P$. Let $R$ be the weighted sum of the cut masses of
+the removed pairs and the individually discarded children. Set
+\[
+E=\sum_Ps_P\sum_{U\in\Go}e(U),\qquad D=\sum_Ps_P\Bigl(\sum_{U\in\Go}\ell_U-2\Bigr)_+ .
+\]
+We split $E=E_0+E_1$ according to whether $e(U)\le0.2$ or $e(U)>0.2$. Write $E_{\mathrm{rem}}$ for the weighted excess of
+the children removed in pairs, and $E_{\mathrm{dis}}$ for that of the individually discarded children. Let
+$M_+=\sum_P2s_Pm_P$. By~\eqref{eq:budget-e}, we have
+\begin{equation}\label{eq:common-budget}
+E_0+E_1+E_{\mathrm{rem}}+E_{\mathrm{dis}}+M_++2S_0\ \le\ 2H .
+\end{equation}
+A subscript $P$ denotes the contribution of $P$ before weighting. Each individually discarded child has
+cut mass at most $1.035$ times its excess. Furthermore,
+$\sum_{U\in\Go}\ell_U\le2+g(P)+2m_P+R_P$, since links between remaining nonneighbors contribute twice
+and links to removed or discarded children contribute at most $R_P$. Thus, by Lemma~\ref{lem:removal}
+and~\eqref{eq:budget-g}, we have
+\begin{equation}\label{eq:RD}
+R\ \le\ 2W+1.035\,E_{\mathrm{dis}},\qquad D\ \le\ 2H+R .
+\end{equation}
+Fix a region $P$ for which $\Go$ is nonempty. Let $k$ and $c$ denote the number of vertices and
+components of $\Go$, respectively. We take every bridge of $\Go$ as a candidate for marking. We have
+\begin{equation}\label{eq:bridges}
+c-1+\sum_{f\text{ bridge}}(1-z_f)_+\ \le\ D_P/2 .
+\end{equation}
+Indeed, removing the bridges of mass below one increases the component count by their number. The resulting
+parts have total cut mass at most $\sum_{U\in\Go}\ell_U$ plus twice the mass of the removed bridges.
+Summing their subtour cut inequalities gives~\eqref{eq:bridges}, with the one-part case immediate.
+
+\subsection{Why priority matters}\label{app:priority}
+We call a block with at least three vertices a \emph{cyclic block}. Consider nonarticulation vertices $U$
+in cyclic blocks of $\Go$ with $e(U)\le0.2$ and $\ell_U\le0.8$. We call such a vertex $U$ \emph{exposed}
+if it was an articulation vertex of $G_P$ or if it has an interval link to a vertex $V'$ of excess at
+most $58$ removed in a slow pair. We claim that
+\begin{equation}\label{eq:exposed}
+\#\{\text{exposed vertices}\}\ \le\ R_P+D_P/2 .
+\end{equation}
+We construct a bipartite multigraph with the components $C$ of $\Go$ on one side and the individual
+removed or discarded vertices $V'$ on the other. For each exposed $U\in C$, we add one edge $CV'$ labelled
+by $U$. If $U$ was an articulation vertex of $G_P$, we choose a neighbor $V'$ in a component of $G_P-U$
+disjoint from the connected set $C-U$. Otherwise, we choose $V'$ as in the second condition above.
+
+We claim that this multigraph is a forest. A cycle, including a parallel pair, cannot use the first kind
+of edge. The rest of the cycle would give a path in $G_P-U$ from $V'$ to $C-U$, since it returns through
+a different label. On a cycle of the second kind, choose a vertex $V'$ removed earliest and an incident
+cycle edge $CV'$ labelled by $U$. Just before this removal, the whole cycle is present. Following its
+other side gives a path from $V'$ to $C-U$ avoiding $U$, using connectivity inside the intermediate components.
+Figure~\ref{fig:priority-cycle} illustrates this argument for a cycle of length four.
+Thus, deleting $U,V'$ leaves a component $C_0$ containing $C-U$ and adjacent to both $U$ and $V'$.
+Since every neighbor of $U$ in $\Go$ lies in $C_0$, we have $z+b\le\ell_U\le0.8$. Hence $\kappa\ge0.2$,
+and~\eqref{eq:removal-test} holds since $d(1+1.6+29.1)<0.2$. This contradicts the choice of a slow pair
+containing $V'$.
+
+The number of removed or discarded vertices is at most $R_P$, since each removed pair and each discarded
+child has cut mass at least two. The forest therefore has at most $R_P+c-1$ edges, which
+gives~\eqref{eq:exposed} by~\eqref{eq:bridges}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[tsp diagram,
+  component/.style={tsp child,minimum width=1.00cm,minimum height=.70cm},
+  walk/.style={draw=tspBlue,line width=1.65pt}]
+\begin{scope}
+  \node[component] (C) at (0,1.94) {$C$};
+  \node[component] (D) at (3.10,0) {$C'$};
+  \node[tsp vertex,minimum size=7mm] (V) at (3.10,1.94) {$V'$};
+  \node[tsp vertex,minimum size=7mm] (W) at (0,0) {$W'$};
+  \draw[tsp edge] (C)--node[above] {$U$} (V);
+  \draw[walk] (V)--node[right] {$Y$} (D);
+  \draw[walk] (D)--node[below] {$Z$} (W);
+  \draw[walk] (W)--node[left] {$X$} (C);
+  \node[tsp panel] at (1.55,-.92) {$(a)$ \ A hypothetical cycle};
+\end{scope}
+\begin{scope}[xshift=6.25cm]
+  \draw[tsp child] (-.58,1.39) rectangle (3.03,2.58);
+  \draw[tsp child] (2.00,-.57) rectangle (5.61,.62);
+  \node[tsp label,text=tspBlue] at (1.24,2.30) {$C$};
+  \node[tsp label,text=tspBlue] at (3.78,-.31) {$C'$};
+  \node[tsp vertex] (X) at (0,1.94) {$X$};
+  \node[tsp vertex] (U) at (2.48,1.94) {$U$};
+  \node[tsp vertex,minimum size=7mm] (V) at (5.03,1.94) {$V'$};
+  \node[tsp vertex,minimum size=7mm] (W) at (0,0) {$W'$};
+  \node[tsp vertex] (Z) at (2.48,0) {$Z$};
+  \node[tsp vertex] (Y) at (5.03,0) {$Y$};
+  \draw[tsp edge] (U)--(V);
+  \draw[tsp edge] (X)--(1.24,1.75)--(U);
+  \fill[tspInk] (1.24,1.75) circle (1.65pt);
+  \draw[walk] (V)--(Y) (Y)--(3.78,.20)--(Z) (Z)--(W) (W)--(X);
+  \fill[tspBlue] (3.78,.20) circle (1.9pt);
+  \node[tsp panel] at (2.52,-.92) {$(b)$ \ A path from $V'$ to $C-U$};
+\end{scope}
+\end{tikzpicture}
+\caption{Suppose that $V'$ is removed before $W'$. Just before
+this removal, the three edges labelled $Y,Z,X$ in~$(a)$ and a
+path in $C'$ give the highlighted path in~$(b)$. It reaches
+$X\in C-U$ without going through $U$. Only the relevant paths
+in $C$ and $C'$ are shown.}
+\label{fig:priority-cycle}
+\end{figure}
+
+For the unexposed vertices $U$ under consideration, let
+\[
+Q_P=\sum_U\min\{\ell_U,\theta\},\qquad Q=\sum_Ps_PQ_P .
+\]
+Each such $U$ is a candidate in Section~\ref{sec:failed}, since $b_U\le\ell_U$. To bound $Q$, we use
+$\min\{\ell_U,\theta\}\le\min\{b_U,\theta\}+\ell_U-b_U$ and apply~\eqref{eq:exterior} to the first term.
+The links of cost at least $(1+\rho)s_P$ between children contribute at most $M_+$ in total to the
+weighted sum of the differences $\ell_U-b_U$. Every interval link contributing to this difference goes
+to an endpoint of a fast pair or to a vertex of excess above $58$, since $U$ is unexposed.
+
+For an endpoint of a fast pair with excess $v$, its cut mass plus $\phi(v)$ is at most $2v+4$. At any
+vertex of excess above $58$, this sum is at most $2.07v$. For the remaining vertices we only need to
+account for $\phi(v)$. Hence
+\begin{equation}\label{eq:Q}
+Q\ \le\ 32\eps+8N_f+2.1S_0+M_++E_0/2+2E_1+2.07\,(E_{\mathrm{rem}}+E_{\mathrm{dis}}).
+\end{equation}
+
+\subsection{Choosing edges inside a block}\label{app:block}
+We call a vertex $U$ counted in $Q_P$ \emph{ordinary} if $\ell_U\le\theta$. Write $Q_P=Q_O+Q_X$ for the
+contributions from ordinary and other vertices, respectively. In each cyclic block $J$, we call all vertices
+other than the ordinary ones \emph{terminals} and let $t_J$ denote their number. In particular, every
+articulation vertex is a terminal.
+
+Let $F_J$ consist of the edges $UV'$ for which $J-\{U,V'\}$ is connected. This graph is spanning and
+$2$-connected. To see this, delete the other edges one at a time. Their endpoints still separate the current
+graph. Each resulting component touches both endpoints by $2$-connectivity. Even after deleting any third
+vertex, a component avoiding that vertex supplies a path between the endpoints. Thus each edge deletion
+preserves $2$-connectivity.
+
+If $U$ is ordinary and $UV'\in F_J$, then
+\begin{equation}\label{eq:ordinary}
+1-z_{UV'}\ <\ d+(1+2d)\ell_U+\tfrac d2\bigl(e(U)+e(V')\bigr).
+\end{equation}
+Indeed, at the end of the removal procedure of Section~\ref{sec:removal}, before the extra discards,
+$J-\{U,V'\}$ lies in a component $C_0$ adjacent to both ends. Since $U$ is not an articulation vertex of $\Go$,
+all its other neighbors in $\Go$ lie there. Thus $b\le\ell_U$ in~\eqref{eq:removal-test}, and~\eqref{eq:ordinary}
+follows from its failure. Its right-hand side is at most $30.1d+(1+2d)\theta<0.2$. Since $3\cdot0.8>2.2$
+and $F_J$ is $2$-connected, every ordinary vertex has degree exactly two in $F_J$.
+
+By Hall's theorem, we can assign a distinct incident edge of $F_J$ to each ordinary vertex. Indeed, every
+nonempty proper subset $X$ of $V(J)$ consisting of ordinary vertices meets at least $|X|+1$ edges of $F_J$,
+by summing degrees and counting at least two edges leaving $X$. The whole block meets at least $|J|$
+edges, where $|J|$ denotes the number of vertices of $J$. Thus, if $J$ has a terminal, we may even assign
+two edges to one chosen ordinary vertex.
+
+We do this when $t_J=2$ and the two terminals are adjacent in $F_J$. For the analysis in
+Appendix~\ref{app:mark}, we need the chosen vertex to have degree two in $J$ itself. If $J=F_J$, any
+ordinary vertex works. Otherwise, among all $vw\in J\setminus F_J$, choose a smallest component $K$
+of $J-\{v,w\}$ avoiding both terminals. Such a component exists since the terminals are adjacent in
+$F_J$. Every edge of $J$ incident to $K$ belongs to $F_J$. Otherwise, deleting its endpoints leaves the
+surviving vertices outside $K$ connected via $vw$ or its surviving endpoint and separates off a smaller
+component inside $K$. Thus we may choose any vertex of $K$.
+
+\subsection{Counting the missing edges}\label{app:missing}
+We take all assigned edges as candidates for marking. The shortfall from $|J|-1$ candidates in a cyclic
+block is at most $2(t_J-2)_+$, except when $J$ has two terminals nonadjacent in $F_J$, in which case the
+shortfall is one. Let $h$ count these exceptional blocks. We have
+\[
+h\ \le\ Q_O+2E_P+\iota_P,\qquad \iota_P=\one_{\{P=V\}} .
+\]
+Indeed, in such a block each of the two terminals $A,B$ has at least two ordinary neighbors in $F_J$, accounting for
+at least $1.6$ units of mass within $J$. All neighbors in $\Go$ of an ordinary vertex of $J$ belong to $J$.
+If the union of the children in $J$ is a proper subset of $V$, its subtour cut inequality gives
+\[
+2\ \le\ 0.8+e(A)+e(B)+\sum_{U\text{ ordinary in }J}\ell_U .
+\]
+Thus, the sum of the missing incidences together with the two excesses, each capped at one, is at least one.
+Each ordinary vertex occurs only once, and a terminal $v$ occurs in at most $(2+e(v))/1.6$ such blocks.
+Its total contribution is at most $\min\{1,e(v)\}(2+e(v))/1.6\le2e(v)$. At most one block can cover $V$,
+which accounts for $\iota_P$.
+
+Let $r^*=\sum_J(t_J-2)_+$, where the sum is over cyclic blocks. We claim that
+\begin{equation}\label{eq:rstar}
+0.4\,r^*\ \le\ 1.5D_P+6E_{1,P}+R_P+Q_X/\theta .
+\end{equation}
+Suppose $r^*>0$. We restrict attention to components having a block with at least three terminals, and
+count only articulation vertices as terminals in each bridge. Let $Y$ consist of the nonarticulation
+terminals in the cyclic blocks of these components. For each such component $K$, its block-cut tree gives
+the following identity, where we sum over all blocks of $K$, including bridges, and $\degbl(v)$ denotes
+the number of blocks containing $v$.
+\[
+\sum_J(t_J-2)=|Y\cap V(K)|-2-\sum_{v\text{ articulation}}\bigl(\degbl(v)-2\bigr).
+\]
+No block here has zero terminals. Taking positive parts on the left adds one for each block with just
+one terminal. Each such block is a leaf of the block-cut tree. Summing over the components, we see that
+the number of these leaves plus $|Y|$ is at least $r^*+2$.
+
+Each such leaf, minus its articulation vertex $v$, gives a set $S$ disjoint from $Y$ and all the other
+leaf sets. Writing $q=x(S,v)$, its missing incidence is at least $\max\{2-q,\,q-e(v)\}\ge1-e(v)/2$ by the
+cuts of $S$ and $S\cup v$. The latter is proper since another block contains $v$. For $j\ge2$ such leaves
+at the same $v$, their total missing incidence is at least $2j-2-e(v)\ge j-e(v)$ by summing their cuts and
+using the incidence bound at $v$.
+
+We use the missing incidence to pay $0.8$ per leaf and per vertex in $Y$. If $e(v)\le0.2$, the preceding
+bounds already give $0.8$ per leaf at $v$. Thus the leaves need at most $E_{1,P}$ in addition. A vertex
+$U\in Y$ with $\ell_U<0.8$ either has $e(U)>0.2$, is exposed, or contributes $\theta$ to $Q_X$. In these
+three cases we use $5e(U)$, one unit from~\eqref{eq:exposed}, or its contribution divided by $\theta$,
+respectively. It follows that
+\[
+0.8\,(r^*+2)\ \le\ 2+D_P+6E_{1,P}+R_P+D_P/2+Q_X/\theta .
+\]
+As $r^*$ is a positive integer this proves~\eqref{eq:rstar}.
+
+\subsection{Which candidates to mark}\label{app:mark}
+We discard a candidate $UV'$ if either endpoint has excess above $\gamma=0.003$ or their union has excess
+above $a=0.017$. Let $\alpha_U=\min\{1,e(U)/\gamma\}$. For an edge assigned to $U$, the cost of discarding it is
+at most
+\[
+\alpha_U+\alpha_{V'}+\frac{2(1+2d)}{a-2d}\,\ell_U .
+\]
+This follows from~\eqref{eq:ordinary}, the cut identity $e(U\cup V')=e(U)+e(V')+2(1-z_{UV'})$ and
+$(1+d)\gamma\le a-2d$.
+
+If $U$ was assigned both its incident edges, we need to charge the $\ell_U$ term only once. This is clear
+if at most one edge is discarded. If both are discarded and an endpoint violates its excess bound, we can
+charge one edge to that endpoint and use the preceding bound for the other edge. Otherwise both unions
+have excess above $a$. Since $U$ has degree two in $J$ itself, with neighbors $V',V''$, we obtain
+\[
+2a\ <\ e(U\cup V')+e(U\cup V'')=e(V')+e(V'')+2\ell_U ,
+\]
+by adding the cut identities. Since $1/\gamma\ge1/a$ and the coefficient on $\ell_U$ is at least $2/a$, this
+pays for both discards.
+
+For a bridge we use the two endpoint charges and $2(1-z_f)_+/a$ by the cut identity. For a bridge of mass
+below $0.8$ this last charge alone suffices. Thus endpoint charges apply only to edges of mass at least $0.8$.
+For $e(U)\le0.2$ there are at most two such incidences, costing at most $2e(U)/\gamma$. For $e(U)>0.2$ their
+number is at most $(2+e(U))/0.8\le14e(U)$, and each costs at most one.
+
+Since $\sum_J(|J|-1)=k-c$ over all blocks, the shortfall from $k-1$ edges is at most
+\[
+2r^*+h+\frac{D_P}{a}+\frac{2E_{0,P}}{\gamma}+14E_{1,P}+\frac{2(1+2d)}{a-2d}\,Q_O .
+\]
+Here~\eqref{eq:bridges} pays for both $c-1$ and the bridge deficits. Substituting the bounds on $r^*$, $h$ and
+rounding up gives
+\[
+\iota_P+67D_P+669E_{0,P}+46E_{1,P}+406Q_P+5R_P .
+\]
+Here $7.5+1/a<67$, $2+2/\gamma<669$ and both $5/\theta$ and $1+2(1+2d)/(a-2d)$ are below $406$.
+
+\subsection{The total loss}\label{app:total}
+Finally, we discard any remaining candidate incident to a child containing $r$. At most two such edges
+meet this child by the cut bounds. Since at most one child contains $r$ at each price, the total loss is
+at most $2S_0$. The terms $\iota_P$ cost at most $S_0$. To compare the bound for $k$ remaining children
+with the original credit $w(P)$, we lose at most $2s_P$ per removed pair and $s_P$ per individually
+discarded child. This costs at most $R$, since all these cuts have mass at least two, and also covers
+regions with no remaining children. By~\eqref{eq:credit} and $S_0\le H$, the loss from a total price floor
+of one is at most
+\[
+\eps+\rho+3H+6R+67D+669E_0+46E_1+406Q .
+\]
+Using~\eqref{eq:RD}, we have $6R+67D\le134H+73R$. Substituting the bounds on $R$ and $Q$
+from~\eqref{eq:RD} and~\eqref{eq:Q}, we see that each term in~\eqref{eq:common-budget} has coefficient
+at most $917$. Indeed, the largest coefficient is bounded by
+\[
+\max\bigl\{669+406/2,\ 46+2\cdot406,\ 2.07\cdot406+1.035\cdot73,\ 1.05\cdot406\bigr\}\ <\ 917 .
+\]
+The loss is therefore at most
+\[
+\eps+\rho+137H+146W+406\,(32\eps+8N_f)+1834H\ <\ 0.064 .
+\]
+
+For each $I\in\mathcal{I}$, we keep the cells $U\in\cP_{s(I)}$ with $r\notin U$ and $e(U)\le\gamma$.
+Together with the nonroot singletons and $V\setminus\{r\}$, these sets form a laminar family
+$\mathcal{L}$. The endpoints of each surviving pair remain siblings in $\mathcal{L}$, since every strict
+ancestor of either child in the original hierarchy contains both, as does $V\setminus\{r\}$. We mark the
+corresponding bundle with price floor $s_P$, where $P$ is the original region. All its labels cost at
+least $s_P$. The bundles are edge-disjoint, and each has mass at least $1-a/2$ by the union cut. Thus at
+most two meet any one child. This proves Proposition~\ref{prop:bundles}. \qed
+%% ---------- end appA-bundles.tex ----------
+%% ---------- begin appB-certificate.tex ----------
+\section{The ordinary join under a certificate: proof of Lemma~\ref{lem:certificate}}\label{app:certificate}
+
+We use the original scale $L$ and the parameters~\eqref{eq:params-cert}. We orient each cut by its shore
+avoiding $r$ and retain the split root labels in probability calculations. Recall that $\cH$ denotes the union of
+the marked bundles and that $L_0=c(x|_{E\setminus\cH})\le0.072L$ by~\eqref{eq:L0}.
+
+\subsection{One classification for all small cuts}\label{app:small}
+We use the following \emph{splitting identity}. If a nonempty proper subset $D$ of $V$, which may contain $r$,
+is split into nonempty parts $I,I'$, then
+\[
+x(I,I')=1+\tfrac12\bigl(e(I)+e(I')-e(D)\bigr)\ \ge\ 1-e(D)/2 ,
+\]
+by adding the cuts of the two parts. With $D=C_h$ this is the bundle identity of Section~\ref{sec:certdef}.
+
+Recall that a nonempty shore $S$ avoiding $r$ is \emph{small}
+if $x(\delta(S))\le2+t$. The top shore has only root labels on
+its boundary. Every other small shore $S$ splits at least one
+node of the hierarchy. We call an inclusion-wise minimal node
+$P$ split by $S$ a \emph{minimal split} of $S$. We refer to
+$U=S\cap P$ as the \emph{trace} of $S$ on $P$ and to
+$J=E(U,P\setminus U)$ as its \emph{interface} at $P$. By
+minimality, both parts are unions of children. Thus, a marked
+bundle meeting $J$ lies entirely in $J$. The splitting identity
+gives $x(J)\ge1-e(P)/2\ge1-\gamma/2$.
+
+We would like to know when we can enlarge $S$ to another
+small shore while keeping a particular set of edges in its cut.
+We consider two possibilities.
+\begin{itemize}
+\item For a minimal split $P$, we fix the trace $S\cap P=U$.
+Every small shore with this trace has all of $J$ in its cut.
+We call this family the \emph{trace chain} at $P$ for $U$.
+\item We say that $S$ \emph{separates} a marked bundle $h$
+if $S\cap C_h=A_h$ or $B_h$. We fix one of these two
+intersections. Every small shore with this intersection has
+all of $h$ in its cut. We call this family a \emph{bundle
+chain} of $h$.
+\end{itemize}
+Both families are chains under inclusion. Indeed, the edges of $J$ or $h$, respectively, contribute at least $1-a/2$ to
+$x(S\cap S',V\setminus(S\cup S'))$ for any two such shores $S,S'$. If they were incomparable,
+posimodularity and the subtour inequalities on their differences would give
+\[
+4+2t\ \ge\ x(\delta(S))+x(\delta(S'))=x(\delta(S\setminus S'))+x(\delta(S'\setminus S))
++2\,x\bigl(S\cap S',\,V\setminus(S\cup S')\bigr)\ \ge\ 4+2\,(1-a/2),
+\]
+which is false.
+
+Figure~\ref{fig:two-chains} shows why we consider both kinds
+of chains. Let $P=\{u,v\}$ and suppose that the children
+of the top node are $P,\{w\}$ and $\{y\}$, with $h=\{wy\}$
+marked. Let $x$ be the convex
+combination of the tours $(r,u,v,w,y,r)$ and $(r,u,y,v,w,r)$
+with weights
+$0.999$ and $0.001$, respectively. The three shores shown have
+cut value two, whereas $P,C_h$ and $P\cup\{w\}$ have excess
+$0.002$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[tsp diagram,
+  point/.style={tsp vertex,minimum size=5.8mm},
+  inside/.style={point,fill=tspInk,text=white},
+  side/.style={rounded corners=4pt,line width=.7pt},
+  enlarge shore/.style={->,>=stealth,line width=.85pt,tspInk}]
+\foreach \i/\xo in {0/0,1/5,2/10}{
+  \begin{scope}[shift={(\xo,0)}]
+  \draw[side,tspBlue,fill=tspBlue!5] (-.45,-.47) rectangle (1.23,.47);
+  \draw[side,tspGreen,dashed,fill=tspGreen!4] (1.52,-.47) rectangle (3.20,.47);
+  \node[tsp label,text=tspBlue] at (.39,.78) {$P$};
+  \node[tsp label,text=tspGreen] at (2.36,.78) {$C_h$};
+  \node[point] at (0,0) {$u$};
+  \ifnum\i=0 \node[point] at (.78,0) {$v$};
+  \else \node[inside] at (.78,0) {$v$};\fi
+  \node[inside] at (1.97,0) {$w$};
+  \ifnum\i=2 \node[inside] at (2.75,0) {$y$};
+  \else \node[point] at (2.75,0) {$y$};\fi
+  \end{scope}
+}
+\draw[enlarge shore] (3.36,0) -- node[above=2pt,tsp label] {$+v$} (4.39,0);
+\draw[enlarge shore] (8.36,0) -- node[above=2pt,tsp label] {$+y$} (9.39,0);
+\node[tsp label] at (1.375,-.88) {$S=\{w\}$};
+\node[tsp label] at (6.375,-.88) {$S'=\{v,w\}$};
+\node[tsp label] at (11.375,-.88) {$S''=\{v,w,y\}$};
+\end{tikzpicture}
+\caption{The filled vertices form the indicated shore. Adding
+$v$ preserves the intersection with $C_h$, whereas adding $y$
+preserves the intersection with $P$.}
+\label{fig:two-chains}
+\end{figure}
+
+The only node split by $S$ is the top node. Thus, $S$ is
+largest in its trace chain, but $S'$ is larger in the same
+bundle chain. Conversely, $S'$ is largest in this bundle chain,
+since adding $u$ gives excess $0.002>t$ and adding $y$ would
+include both ends of $h$. However, $S'$ and $S''$ have
+the same trace $\{v\}$ on their minimal split $P$.
+
+A small shore below the top is \emph{terminal} if it has a
+unique minimal split and is largest both in its trace chain
+and in every bundle chain to which it belongs. We call all
+other small shores below the top \emph{nonterminal}.
+
+For each marked bundle $h$, write $U_h^1,U_h^2$ for the largest small shores in its two bundle chains,
+using the corresponding child when a chain is empty. We call them the \emph{extremal shores}
+of $h$. Each has excess at most $\gamma$. If they intersected, submodularity and the $h$-edges
+between their differences would give $4+2\gamma\ge4+2x(h)$, a contradiction. Write $W_h=U_h^1\cup U_h^2$.
+
+If $U_h^1$ is small then $e(U_h^1)\le t$. Otherwise it is $A_h$. Thus
+$e(U_h^1)-e(A_h)/2\le\max\{t,\gamma/2\}=\gamma/2$, and similarly on the other side. Subtracting
+$x(U_h^1,U_h^2)\ge x(h)$ from each cut and using the bundle identity gives
+\[
+x(U_h^i,V\setminus W_h)\ \le\ 1+(a+\gamma)/2=1+u/2,\qquad x(\delta(W_h))\ \le\ 2+u .
+\]
+
+\subsection{Discounts on the bundles}\label{app:discounts}
+Before applying Lemma~\ref{lem:pair} to $W_h$, we specify which exterior edges to exclude.
+Fix one side $U=U_h^i$, writing $U'$ for the other and $A$ for the child in $U$.
+We consider the following subsets of $U$.
+\begin{itemize}
+\item All small $S\subsetneq U$ with $x(S,U')\ge1-(a+t)/2$.
+\item The child $A$ itself if $A\subsetneq U$.
+\end{itemize}
+These sets form a chain. Each sends at least $1-(a+t)/2$ to $U'$, and $x(U,U')\le1+\gamma$.
+Thus, the intersection of any two sends at least $2-a-t-(1+\gamma)$ to $U'$.
+As above, two incomparable sets would violate posimodularity, since both have excess at most $\gamma$.
+We exclude the edges from these sets to $V\setminus W_h$. It suffices to consider the largest set if any.
+A small $S$ in the chain sends at least $1-\gamma/2$ to $U\setminus S$, leaving at most
+\[
+2+t-(1-\gamma/2)-\bigl(1-(a+t)/2\bigr)=(a+\gamma+3t)/2=0.010375
+\]
+to the exterior. For $A\subsetneq U$, the shore $U$ is small. Subtracting $1-t/2$ and $x(h)$ from $2+e(A)$
+gives at most $(a+\gamma+t)/2$ by the bundle identity. Thus the excluded mass is at most
+$0.010375$ on each side and $0.02075$ in total.
+
+We now apply Lemma~\ref{lem:pair} to $W_k$ for each marked bundle $k$, with the exterior partition given by
+$U_k^1,U_k^2$ and these exclusions on both sides. Write $\cA_k$ for the resulting event.
+With $\beta=t/(4+2t)$, we discount every label $e\in k$ by
+\[
+\sigma_e=\beta x_e\one_{\cA_k},
+\]
+and set $\sigma_e=0$ for $e\notin\cH$.
+
+Write $N(D)=|T\cap D|$. For $S\subseteq U_k^i$ and $D\subseteq\delta(S)$, conditional on $\cA_k$,
+$N(D)$ is a Bernoulli sum. Indeed, by Lemma~\ref{lem:pair} and Fact~\ref{fact:counts}, it consists of
+the count inside $W_k$ and the independent indicator that the accepted exterior label on
+side $i$ lies in $D$. Its conditional mean $\mu$ satisfies
+\[
+|\mu-x(D)|\ \le\ 1-1/\kappa+u/2,\qquad \mu\ \le\ 1.23\,x(D)+u/2 .
+\]
+By Fact~\ref{fact:inside}, internal marginals increase by at most $e(W_k)/2\le u/2$ in total.
+For an exterior subset $D'$ on that side, the accepted probability $\nu(D')$ is at most $\kappa x(D')$.
+Thus $\nu(D')-x(D')\le (1-1/\kappa)\nu(D')\le1-1/\kappa$.
+Applying this to the complement on that side gives $x(D')-\nu(D')\le1-1/\kappa+u/2$.
+
+\subsection{What has to be paid}\label{app:paid}
+We call a cut \emph{tree-odd} if $T$ crosses it an odd number of times. Let $p_S$ be optimal dual prices
+on tree-odd cuts for the minimum join problem~\cite{EJ73}, with $p_S=0$ on tree-even cuts.
+We choose them as a function of $T$ alone, before the auxiliary random choices for the $\cA_k$.
+By dual feasibility, $\sum_{S:\,f\in\delta(S)}p_S\le c_f$ for each label $f$.
+
+For $z=x/2-\sigma$, we have $c(z)\ge\sum_Sp_S z(\delta(S))$.
+If $x(\delta(S))\ge2+t$, then $z(\delta(S))\ge(1/2-\beta)(2+t)=1$.
+The cut of the top shore has $z$-value one, since none of its edges is discounted.
+For every other small shore, $z(\delta(S))\ge1-\sigma(\delta(S))$. Thus,
+\begin{equation}\label{eq:join-dual}
+c(\text{minimum join})=\sum_Sp_S\ \le\ c(z)+\sum_{S\text{ small, below top}}p_S\,\sigma(\delta(S)).
+\end{equation}
+To bound the second term, we first set aside the discounts for which a connectivity test
+fails. We can sometimes charge a nonterminal shore together with the terminals if it is
+extremal for a particular bundle. We call such a shore \emph{deferred} and specify the rule below.
+Our three bounds on expected cost are
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Failed tests and remaining nonterminals & $0.003972\,\beta L$\\
+Terminals and deferred shores assigned to bundles & $0.8775\,\beta p\,(L-L_0)$\\
+Terminals with unmarked interfaces & $0.9013\,\beta p\,L_0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+For the first estimate, a reference tree partitions the boundary of a retained shore into two classes.
+If the cut is odd, at least one class has a sampled count different from one. For the other two estimates,
+we group at most two shores at a time and bound the sum of their dual prices by the cost of a common edge.
+We compare the sum of the three bounds with $\EE\,c(\sigma)=\beta p(L-L_0)$.
+
+\subsection{Nonterminal shores}\label{app:nonterminal}
+We call a discount on $h$ \emph{clean} if both extremal shores induce trees in $T$ and, whenever at least one of
+them is small, $C_h$ also induces a tree. Denote the clean discounts by $\bar\sigma$.
+Given $\cA_h$, these tests fail with probability at most $(a+\gamma+t)/2$ by Fact~\ref{fact:inside}.
+Indeed, each extremal shore fails with probability at most $\gamma/2$. If we also test $C_h$,
+its failure probability is at most $a/2$ and that of one of the shores is at most $t/2$.
+By dual feasibility on the labels of $h$, all unclean discounts together cost at most
+$p(a+\gamma+t)\beta L/2$ in expectation. A clean
+discount makes both extremal shores even, since one edge joins the two trees and one leaves each for the
+exterior of $W_h$. As Figure~\ref{fig:clean-discount} illustrates,
+a smaller shore separating the same bundle may still be odd.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[tsp diagram]
+\draw[tsp region] (1.08,-1.47) rectangle (10.32,1.20);
+\draw[tsp child] (1.36,-1.21) rectangle (5.22,.90);
+\draw[tsp child] (6.18,-1.21) rectangle (10.04,.90);
+\node[tsp label] at (5.70,1.54) {$W_h=U_h^1\cup U_h^2$};
+\node[tsp label,text=tspBlue] at (2.12,.59) {$U_h^1$};
+\node[tsp label,text=tspBlue] at (9.28,.59) {$U_h^2$};
+\draw[draw=tspGreen,rounded corners=5pt,line width=.82pt]
+  (4.08,-.47) rectangle (7.32,.52);
+\node[tsp label,text=tspGreen] at (5.70,-.80) {$C_h$};
+\node[tsp root] (r0) at (0,0) {$r_0$};
+\node[tsp root] (r1) at (11.40,0) {$r_1$};
+\foreach \q/\x/\y in {x/2.40/0,a/4.63/0,y/3.37/-.80,b/6.77/0,z/9.00/0}{
+  \node[tsp vertex] (\q) at (\x,\y) {$\q$};
+}
+\draw[tsp edge] (r0)--(x) (x)--(a) (a)--(y) (b)--(z) (z)--(r1);
+\draw[tsp added,draw=tspGreen] (a)--node[above=1pt,text=tspGreen,tsp label] {$h$} (b);
+\end{tikzpicture}
+\caption{Suppose that the exterior pair $r_0x,r_1z$ is accepted
+for $h=\{ab\}$. The discount is clean, since $U_h^1$, $U_h^2$
+and $C_h=\{a,b\}$ induce trees. Each extremal cut is crossed twice,
+whereas $ax,ay$ and $ab$ cross the cut of $\{a\}$.}
+\label{fig:clean-discount}
+\end{figure}
+
+\subsubsection{Two interfaces}
+For each nonterminal shore $S$, we choose two \emph{witnesses}
+$D_1,D_2$ to force two distinct crossings of $\delta(S)$ in
+the reference tree. We use the first applicable rule below
+(see Figure~\ref{fig:witnesses}).
+\begin{enumerate}[label=(\arabic*)]
+\item If $S$ separates a marked bundle $h$ and is not largest
+in the corresponding bundle chain, take $D_1=C_h$ and let
+$D_2$ be a larger shore in that chain.
+\item Otherwise, if $S$ is not largest in its trace chain at
+a minimal split $P$, take $D_1=P$ and let $D_2$ be a larger
+shore in that chain.
+\item Otherwise, $S$ has at least two minimal splits, since
+it is nonterminal. Take any two of them as $D_1,D_2$.
+\end{enumerate}
+Let $J_i=E(S\cap D_i,D_i\setminus S)$. The splitting identity
+gives $x(J_i)\ge1-e(D_i)/2$. In the first two cases,
+$D_1\cap D_2=D_1\cap S$, since the larger shore preserves
+the indicated intersection. In the third case, $D_1$ and $D_2$
+are disjoint by laminarity. Thus, no edge of either interface
+is internal to the other witness. In particular, if the
+reference tree induces a tree on each $D_i$, it must contain
+two distinct edges crossing $\delta(S)$, one in each $J_i$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[tsp diagram,
+  pt/.style={tsp vertex,minimum size=5.4mm},
+  inS/.style={pt,fill=tspInk,text=white},
+  first/.style={draw=tspBlue,line width=1.25pt},
+  second/.style={draw=tspGreen,line width=1.25pt},
+  bOne/.style={draw=tspBlue,line width=.75pt,rounded corners=1.5pt},
+  bTwo/.style={draw=tspGreen,line width=.75pt,rounded corners=1.5pt}]
+\foreach \i/\xo in {1/0,2/4.95,3/9.90}{
+  \begin{scope}[shift={(\xo,0)}]
+  \ifnum\i=1
+    \draw[tsp edge] (0,0)--(1.12,0);
+    \draw[first] (2.24,0)--node[above=2pt,tsp label,text=tspBlue] {$f$} (3.36,0);
+    \draw[second] (1.12,0)--node[below=2pt,tsp label,text=tspGreen] {$g$} (2.24,0);
+    \draw[bOne] (1.93,.40)--(1.93,.66)--(3.67,.66)--(3.67,.40);
+    \node[tsp label,text=tspBlue] at (2.80,.97) {$D_1=C_h$};
+    \draw[bTwo] (.81,-.40)--(.81,-.66)--(2.55,-.66)--(2.55,-.40);
+    \node[tsp label,text=tspGreen] at (1.68,-.97) {$D_2=S'$};
+    \node[pt] at (1.12,0) {$v$};
+    \node[tsp label] at (1.68,-1.62) {(1) Bundle chain};
+  \else
+    \draw[first] (0,0)--node[above=2pt,tsp label,text=tspBlue] {$f$} (1.12,0);
+    \draw[tsp edge] (1.12,0)--(2.24,0);
+    \draw[second] (2.24,0)--node[below=2pt,tsp label,text=tspGreen] {$g$} (3.36,0);
+    \draw[bOne] (-.31,.40)--(-.31,.66)--(1.43,.66)--(1.43,.40);
+    \node[tsp label,text=tspBlue] at (.56,.97) {$D_1=P$};
+    \node[inS] at (1.12,0) {$v$};
+    \ifnum\i=2
+      \draw[bTwo] (.81,-.40)--(.81,-.66)--(3.67,-.66)--(3.67,-.40);
+      \node[tsp label,text=tspGreen] at (2.24,-.97) {$D_2=S''$};
+      \node[tsp label] at (1.68,-1.62) {(2) Trace chain};
+    \else
+      \draw[bTwo] (1.93,-.40)--(1.93,-.66)--(3.67,-.66)--(3.67,-.40);
+      \node[tsp label,text=tspGreen] at (2.80,-.97) {$D_2=Q$};
+      \node[tsp label] at (1.68,-1.62) {(3) Two minimal splits};
+    \fi
+  \fi
+  \node[pt] at (0,0) {$u$};
+  \node[inS] at (2.24,0) {$w$};
+  \node[pt] at (3.36,0) {$y$};
+  \end{scope}
+}
+\end{tikzpicture}
+% In (3) one can take x to be the average of the tours
+% (r,u,v,w,y,r), (r,v,w,u,y,r) and (r,u,y,v,w,r) with respective
+% weights 0.999, 0.0005 and 0.0005. Take P,Q as children of the
+% top, with singleton children, and mark the bundles {uv} and {wy}.
+% The two larger shores fixing a trace have excess 0.001 > t.
+\caption{The filled vertices form the shore under consideration.
+In (1) and (2) we use $S$ and $S'$, respectively, from
+Figure~\ref{fig:two-chains}. In (3) we show a different instance
+with minimal splits $P=\{u,v\}$ and $Q=\{w,y\}$. In each
+panel the reference tree connects both witnesses and crosses
+the cut at $f\in J_1$ and $g\in J_2$. Only the relevant path is shown.}
+\label{fig:witnesses}
+\end{figure}
+
+In the first case $J_1=h$. In the second case $J_1$ has no marked labels since $D_2$
+would also extend $S$ in the corresponding bundle chain. In the third
+case all marked bundles meeting either interface have $S$ as an extremal shore, so clean discounts on the
+interfaces contribute nothing on an odd shore.
+
+When $D_2$ is a larger shore, choose an inclusion-minimal node $K$ for which $D_2\cap K$ meets both sides of
+the cut. The part of $J_2$ internal to $K$ runs between children of $K$. If it contains a marked label from
+$k$, replace $K$ by $C_k$. In either case $e(D_2\cap K)\le t+a$ by submodularity, since $D_2\cup K$ avoids $r$.
+Thus $J_2\cap E(K)$ has mass at least $1-(a+t)/2$ and is either unmarked or contained in one marked bundle $k$.
+In the latter case, we orient the children $A,B$ so that $\emptyset\ne S\cap C_k\subseteq A$.
+This is possible since $S\subset D_2$ and the child meeting $D_2\setminus S$ avoids $S$ by minimality.
+Then $S$ lies in the extremal shore for $A$. This follows from the chain property if $A\subseteq S$.
+Otherwise $S$ splits $A$ and cannot also split $V\setminus A$, since each part would contribute
+at least $1-\gamma/2$ to $x(\delta(S))$ in addition to $x(J_2\cap E(K))$. Thus $S\subsetneq A$.
+
+\subsubsection{A test inside an extremal shore}
+Let $U,U'$ be the extremal shores for $h$ and $S\subsetneq U$ nonempty. Put $I=E(S,U\setminus S)$ and
+$b=x(I)$. Then
+\begin{equation}\label{eq:clean-test}
+\PP\bigl(h\text{ has a clean discount and }N(I)\ge2\bigr)\ \le\ p\,\bigl(b-1+e(U)/2\bigr).
+\end{equation}
+Indeed, first condition on $T[U]$ being connected, as required for cleanliness.
+Then $\cA_h$ depends only on the contracted tree and the auxiliary coin. Thus, by
+Fact~\ref{fact:inside}, conditioning further on $\cA_h$ preserves the law inside $U$.
+In particular $N(I)\ge1$ and its mean is at most $b+e(U)/2$. The conditional probability
+of $N(I)\ge2$ is therefore at most $b-1+e(U)/2$, giving~\eqref{eq:clean-test}
+since $\PP(\cA_h)=p$.
+
+\subsubsection{Deferring an extremal shore}\label{app:defer}
+Suppose that $D_2$ is a larger shore and $J_2\cap E(K)$
+belongs to a marked bundle $k$. We have just seen that $S$
+is contained in the corresponding extremal shore of $k$.
+If the containment is strict, we can use~\eqref{eq:clean-test}.
+Otherwise, $S$ is itself an extremal shore of $k$, and we
+\emph{defer} it to the terminal calculation at $k$. For instance, in Figure~\ref{fig:two-chains},
+$S'$ can be enlarged to $S''$ in its trace chain, but it is
+already an extremal shore of $h$. Here $D_1=P$, $D_2=S''$
+and $J_2\cap E(C_h)=h$. We claim
+\[
+\EE\bigl[\bar\sigma(\delta(S))\one_{\{S\text{ odd}\}}\bigr]\ \le\ 0.03\,\beta p\qquad\text{for each deferred shore.}
+\]
+Indeed, the clean discount on $k$ vanishes on an odd $S$. The mass outside $J_1$ and $J_2\cap E(K)$
+is at most $2+t-(1-a/2)-(1-(a+t)/2)=a+1.5t$. Its expected discount is thus at most
+$\beta p(a+1.5t)$. It remains to consider $J_1=h$ in the first case.
+The extremal shore $U$ of $h$ strictly containing $S$ is small. On a clean discount on $h$,
+the single edge between $U$ and $U'$ belongs to $h$ by connectivity on $C_h$, so it crosses $S$.
+Our exclusions forbid the exterior edge at $S$, since $x(S,U')\ge x(h)$. Thus oddness requires
+$N(I)\ge2$ for $I=E(S,U\setminus S)$. As $b=x(I)\le1+t+a/2$ by subtracting $x(h)$ from $x(\delta(S))$,
+the claim follows from~\eqref{eq:clean-test} and
+$a+1.5t+(1+\gamma)(a/2+1.5t)<0.03$.
+
+Let $\cN$ be the set of remaining nonterminal shores. Including the unclean discounts on all shores, we show that
+\begin{equation}\label{eq:nonterminal}
+\EE\Bigl[\,\sum_{S\in\cN}p_S\,\bar\sigma(\delta(S))+\sum_{S\text{ small}}p_S\,(\sigma-\bar\sigma)(\delta(S))\Bigr]
+\ \le\ 0.003972\,\beta L .
+\end{equation}
+
+\subsubsection{The reference tree}
+We fix the witnesses and the choices of $K$ before sampling either tree. Independently of $T$ and
+all auxiliary coins, we sample a second split tree, discard $r_1$ and rename $r_0$ as $r$.
+The resulting tree $R$ has expected cost at most $L$. We \emph{retain} $S\in\cN$ if
+$Y=|R\cap\delta(S)|=2$ and $R$ connects both $D_i$. For a larger $D_2$ we also require connectivity
+on $K$ and on both extremal shores of each marked interface part.
+
+By Fact~\ref{fact:inside}, connectivity of the two $D_i$ fails with probability at most $(a+t)/2$,
+since in the third case even $\gamma$ suffices. Otherwise each $J_i$ contains a distinct edge of $R$,
+so $Y\ge2$. Since $Y\ge1$ always and $\EE Y\le x(\delta(S))\le2+t$, we have
+$\PP(Y>2)\le t+\PP(Y=1)\le t+(a+t)/2$. The additional tests fail with probability at most $a/2$
+for $K$ and $2\gamma$ for the four extremal shores together. Thus the retention probability is at least
+$1-1.5a-2\gamma-2t=0.968$.
+
+Fix $R$. Write $F_f$ for all labels whose reference path uses $f$. Both split copies of a root label use its
+original path on $V$. We call the two edges $f,g$ of $R$ crossing a retained shore $S$ \emph{partners}.
+A label crosses $S$ if and only if its path uses exactly one of $f,g$. Thus $B_{fg}=F_f\setminus F_g$
+and $B_{gf}=F_g\setminus F_f$ partition $\delta(S)$.
+
+If $f\in J_i$, paths for $J_i$ stay in $D_i$ and use $f$ but avoid $g$, so $J_i\subseteq B_{fg}$.
+For a larger $D_2$, connectivity on both $D_2$ and $K$ implies connectivity on $D_2\cap K$,
+putting the reference edge of $J_2$ inside $K$. For each of $J_1$ and $J_2\cap E(K)$, the reference
+edge determines whether that part is marked and, if so, identifies its bundle. With $j=3-i$,
+subtracting $x(J_j)$ gives $x(B_{fg})\le1+t+e(D_j)/2$. Missing $B_{fg}$ disconnects $T[D_i]$.
+Thus, using $\EE N(B_{fg})=x(B_{fg})$, we obtain
+\[
+\PP\bigl(N(B_{fg})=0\bigr)\ \le\ e(D_i)/2,\qquad \PP\bigl(N(B_{fg})\ge2\bigr)\ \le\ t+\bigl(e(D_i)+e(D_j)\bigr)/2 .
+\]
+
+Fix a side $A$ of $R-f$ and consider partners $g$ on the other side. For $L_g$ the component of $R-g$ away
+from $f$, we have $B_{fg}=E(A,V\setminus(A\cup L_g))$. If $L_g,L_{g'}$ are disjoint, then
+$B_{fg}\cup B_{fg'}=\delta(A)$ and hence $x(B_{fg}\cap B_{fg'})\le2t+a$. However, the two witnesses
+at $f$ intersect in a set containing both endpoints of $f$, of excess at most $2a$ by submodularity.
+This intersection avoids $L_g,L_{g'}$, since each witness is connected in $R$ and avoids its partner edge.
+Its two parts across $R-f$ have mass at least $1-a$ between them, all in $B_{fg}\cap B_{fg'}$,
+a contradiction. Thus the sets $L_g$ are nested, and $B_{fg}$ increases with distance from $f$ on each side.
+
+We now restrict to the first two cases. Since $S\subsetneq D_2$ and $R[D_2]$ is a tree
+with exactly one edge across $S$, $R[S]$ is connected. Thus $S$ is the middle component
+of $R-\{f,g\}$, as shown in Figure~\ref{fig:middle}. Moving $g$ farther from $f$ on the
+same side enlarges this component.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  piece/.style={draw,ellipse,minimum width=1.7cm,minimum height=0.9cm,fill=blue!6},
+  ref/.style={line width=0.9pt}, fam/.style={dashed,line width=0.8pt,teal!70!black},
+  miss/.style={densely dotted,line width=1.0pt,red!70!black}]
+\node[piece] (A) at (0,0) {$A$};
+\node[piece] (S) at (4,0) {$S$};
+\node[piece] (L) at (8,0) {$L_g$};
+\draw[ref] (A)--node[below] {$f$} (S);
+\draw[ref] (S)--node[below] {$g$} (L);
+\draw[fam] (A) to[bend left=38] node[above,black] {$B_{fg}$} (S);
+\draw[fam] (S) to[bend left=38] node[above,black] {$B_{gf}$} (L);
+\draw[miss] (A) to[bend right=30] node[below,black] {$E(A,L_g)$} (L);
+\end{tikzpicture}
+\caption{In the first two cases, deleting the partners $f,g$ from the reference tree leaves $S$ in the middle.
+The two dashed families partition $\delta(S)$. Labels from $A$ to $L_g$ (dotted) use both tree edges on their
+reference paths and miss the cut.}\label{fig:middle}
+\end{figure}
+
+If $g$ is not the farthest partner on its side from $f$ among these two cases, take a strictly larger such shore
+$S'$. The labels from $S$ to $S'\setminus S$ lie in $B_{gf}$ and have mass at least $1-t/2$.
+Missing them disconnects $T[S']$. Consequently,
+\begin{equation}\label{eq:far}
+x(B_{fg})\ \le\ 1+1.5t,\qquad \PP\bigl(N(B_{gf})=0\bigr)\ \le\ t/2 .
+\end{equation}
+
+\subsubsection{Which edge pays?}
+For a retained odd shore $S$, at least one partner $f$ has $N(B_{fg})\ne1$. Fix $f$ and one side of $R-f$.
+For any class of partners on this side determined by $R$, the sets $B_{fg}$ are nested. Thus it suffices to
+test for zero at the nearest partner and for a count of at least two at the farthest.
+Also $f,g$ determine a unique shore avoiding $r$, by counting crossings modulo two on paths from $r$.
+For each test, the dual prices of all shores charged to $f$ sum to at most $c_f$, since they all cross $f$.
+Thus we pay for each test once, even though the prices depend on $T$.
+
+For the residual mass, we consider all three cases. At most $a+1.5t$ of mass lies outside
+$J_1$ and the indicated part of $J_2$ (all of $J_2$ in the third case). We charge this to
+one partner $f$ with $N(B_{fg})\ne1$. The two farthest tests together cost at most $a+3t$
+by $e(D_1)+e(D_2)\le a+t$. The two nearest zero tests cost at most $(a+\gamma)/2$ together.
+Indeed, both witnesses at $f$ can have excess above $\gamma$ only if both use $D_1=C_h$
+from the first case. They then use the same bundle $h$ containing $f$, so either zero
+requires missing $h$, which costs at most $a/2$.
+
+For the marked interface parts, we restrict the partners to cases one and two and determine the nearest
+and farthest in this family using $R$ alone. Denote the edge in the marked part by $g$, the other by $f$,
+and the marked bundle by $h$. This part contributes at most $(1+\gamma)\beta p_S$. Since $S$ was not deferred,
+$S\subsetneq U$ for its indicated extremal shore, and $x(S,U')\ge1-(a+t)/2$. The reference edge $g$ joins $U$ and $U'$. Both
+are connected in $R$, so paths from $S$ to $U\setminus S$ avoid $g$ and paths from $S$ to $U'$ use $g$. Hence
+\[
+B_{fg}\cap E(W_h)=E(S,U\setminus S)=I,\qquad B_{gf}\cap E(W_h)=E(S,U').
+\]
+Our exclusions apply to $S$. On a clean discount on $h$, no sampled edge joins $S$ to
+$V\setminus W_h$ and exactly one joins $U$ and $U'$. Hence $N(B_{gf})\le1$ and $N(B_{fg})=N(I)\ge1$.
+If $N(B_{gf})=0$, then $g\in J_2$, since for $g\in J_1$ connectivity on $C_h$ rules this out.
+We charge this event to $g$. The two nearest tests in this class cost at most $t$ together,
+since $e(D_2)\le t$. If $N(B_{gf})=1$, oddness forces $N(B_{fg})\ge2$. We distinguish three cases.
+\begin{itemize}
+\item If $g$ is farthest from $f$ on its side, we charge $f$. Put $q_f=\gamma$ for $f\in\cH$, and $q_f=a$
+otherwise. For $f\in J_1$, subtracting $x(J_2)$ gives $x(B_{fg})\le1+1.5t$, and we use $e(U)\le\gamma$.
+For $f\in J_2$, we have $e(U)\le t$ since $g\in J_1$, and $x(B_{fg})\le1+t+q_f/2$.
+For unmarked $f$ this follows by subtracting $x(J_1)$. For marked $f$, the links from $S$ to the rest of
+its own strictly larger extremal shore have mass at least $1-\gamma/2$. That shore is connected in $R$
+and $f$ leaves it, so these links all belong to $B_{gf}$. In either case the
+test~\eqref{eq:clean-test} costs at most $p(q_f+3t)$ over both sides.
+\item Otherwise, if $f$ is farthest from $g$, we charge $g$. Now $b\le x(B_{fg})\le1+1.5t$
+by~\eqref{eq:far}. The same test costs at most $p(\gamma+3t)$ over both sides.
+\item If neither is farthest, we charge $f$. Applying~\eqref{eq:far} in both directions, we have
+$\EE N(B_{fg})\le1+1.5t$ and $\PP(N(B_{fg})=0)\le t/2$. Thus the probability of a count of at
+least two is at most $2t$. The farthest test within this class costs at most $4t$ over both sides.
+\end{itemize}
+Dual feasibility applies separately for each payment above. The term $5t$ below combines the zero test at $g$
+and the last test at $f$. With $\Lambda=1-(1-a/2)(1-\lambda)=0.071956$ we have
+\[
+\EE\sum_{f\in R}q_fc_f\ \le\ \gamma L+(a-\gamma)L_0\ \le\ \bigl(\gamma+(a-\gamma)\Lambda\bigr)L .
+\]
+Since retention depends only on $R$, it is independent of $p_S$ and $\bar\sigma$.
+Thus, to bound the first sum in~\eqref{eq:nonterminal}, we may restrict it to retained shores
+and divide by $0.968$. Adding the bound for unclean discounts, the coefficient of $\beta L$
+is at most
+\[
+\frac{p(a+\gamma+t)}{2}+\frac1{0.968}\Bigl[(a+1.5t)(1.5a+0.5\gamma+3t)
++(1+\gamma)\bigl(5t+p\,(2\gamma+6t+(a-\gamma)\Lambda)\bigr)\Bigr]\ <\ 0.003972 .
+\]
+This proves~\eqref{eq:nonterminal}.
+
+\subsection{Paying for the terminals}\label{app:terminals}
+Suppose that two terminals $S_1,S_2$ separate the same
+marked bundle $h$, as in Figure~\ref{fig:shared-dual}.
+Since every $f\in h$ crosses both cuts, dual feasibility
+gives $p_{S_1}+p_{S_2}\le c_f$. We can therefore bound their
+contributions to~\eqref{eq:join-dual} together.
+
+We have already accounted for the unclean discounts
+in~\eqref{eq:nonterminal}. Let
+$d_i=\bar\sigma(\delta(S_i))\one_{\{S_i\text{ odd}\}}$.
+Since $p_{S_i}=0$ whenever $S_i$ is even, we can bound
+the remaining contribution of these two shores as follows.
+\[
+p_{S_1}d_1+p_{S_2}d_2
+\ \le\ (p_{S_1}+p_{S_2})\max\{d_1,d_2\}
+\ \le\ c_f\max\{d_1,d_2\}.
+\]
+This inequality holds pointwise. Thus, even though the
+dual prices depend on $T$, it suffices to bound
+$\EE\max\{d_1,d_2\}$. We first consider a single terminal and
+then the two orientations of an interface.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[tsp diagram,
+  shore/.style={rounded corners=6pt,line width=.8pt},
+  dot/.style={circle,fill=tspInk,draw=white,line width=.35pt,
+              minimum size=4.5pt,inner sep=0pt}]
+\draw[shore,draw=tspBlue,fill=tspBlue!5] (0,-1.02) rectangle (2.24,1.02);
+\draw[shore,draw=tspGreen,fill=tspGreen!5] (4.45,-1.02) rectangle (6.69,1.02);
+\node[tsp label,text=tspBlue] at (.42,.72) {$S_1$};
+\node[tsp label,text=tspGreen] at (6.27,.72) {$S_2$};
+\draw[draw=tspBlue!70,fill=white,rounded corners=4pt] (.45,-.65) rectangle (1.89,.43);
+\draw[draw=tspGreen!70,fill=white,rounded corners=4pt] (4.8,-.65) rectangle (6.24,.43);
+\node[tsp label] at (.92,-.11) {$A_h$};
+\node[tsp label] at (5.77,-.11) {$B_h$};
+\draw[draw=tspInk!42,line width=.55pt] (1.60,.16)--(5.09,-.38)
+  (1.60,-.38)--(5.09,.16) (1.60,-.38)--(5.09,-.38);
+\draw[draw=tspInk,line width=1.22pt] (1.60,.16)--node[above=2pt,tsp label] {$f\in h$} (5.09,.16);
+\foreach \x in {1.60,5.09}{\foreach \y in {.16,-.38}{\node[dot] at (\x,\y) {};}}
+\begin{scope}[shift={(7.97,0)}]
+\draw[draw=tspInk!40,fill=tspInk!4] (0,-.41) rectangle (5.65,.26);
+\draw[draw=tspBlue,fill=tspBlue!15] (0,-.41) rectangle (2.36,.26);
+\draw[draw=tspGreen,fill=tspGreen!16] (2.36,-.41) rectangle (4.33,.26);
+\node[tsp label] at (1.18,-.07) {$p_{S_1}$};
+\node[tsp label] at (3.345,-.07) {$p_{S_2}$};
+\draw[draw=tspInk,line width=.65pt] (0,.40)--(0,.57)--(5.65,.57)--(5.65,.40);
+\node[tsp label] at (2.825,.84) {$c_f$};
+\node[tsp label] at (2.825,-.83) {$p_{S_1}+p_{S_2}\le c_f$};
+\end{scope}
+\end{tikzpicture}
+\caption{Every edge of $h$ crosses both terminal cuts. For each
+$f\in h$, the two dual prices together use at most $c_f$.
+Other cuts crossing $f$ may also have positive dual price.}
+\label{fig:shared-dual}
+\end{figure}
+
+Fix a terminal $S$ with minimal split $P$, intersection $U=S\cap P$
+and interface $J=E(U,P\setminus U)$. Write $Q=\delta(S)\setminus J$.
+If $S$ is odd, the clean discount on any bundle separated by $S$
+vanishes, since $S$ is its extremal shore. In particular, only
+edges in $Q$ can contribute.
+
+For any remaining marked bundle $k$ meeting $Q$, the common parent of $A_k,B_k$ is a strict ancestor
+of $P$, and one of the two children, say $A_k$, contains $P$. Indeed, only $P$ and its ancestors are
+split by $S$, so any other bundle meeting $Q$ would be separated by $S$. We call $k$ \emph{exceptional} for $S$ if
+$S\not\subseteq A_k$. The exceptional labels in $Q$ have total mass at most $\gamma+t$. To see this, take
+the largest such $A_k$, if one exists. The shore $S$ splits both $A_k$ and its complement. Besides $J$
+inside $A_k$, the cut uses at least $1-\gamma/2$ inside its complement by the splitting identity.
+Since $x(J)\ge1-\gamma/2$ and all exceptional labels touch $A_k$ and avoid $J$, the bound follows.
+
+We measure expected charges in units of $\beta p$. For nonexceptional $k$, we have
+$S\subseteq A_k\subseteq U_k^1$ after orienting the bundle. For a sum $N$ of independent Bernoulli variables
+with means $b_j$ and total mean $\mu$, let $n^*=\#\{j:b_j>1/2\}$. Then
+\[
+\EE(-1)^N=\prod_j(1-2b_j),\qquad \bigl|\EE(-1)^N\bigr|\ \le\ e^{-2\sum_j\min(b_j,1-b_j)}\ \le\ e^{-2|\mu-n^*|}.
+\]
+If the product is negative, $n^*$ is odd. Given $\cA_k$, the
+count on $\delta(S)$ is such a sum, with mean within
+$t+1-1/\kappa+u/2<0.203$ of two by Appendix~\ref{app:discounts}.
+Hence $\EE[(-1)^{N(\delta(S))}\mid\cA_k]\ge-e^{-2(1-0.203)}$.
+Using this estimate for each nonexceptional bundle and the
+bound on the exceptional mass, we obtain
+\[
+\PP(S\text{ odd}\mid\cA_k)\ \le\ 0.63,\qquad
+\frac{\EE\bigl[\bar\sigma(\delta(S))\one_{\{S\text{ odd}\}}\bigr]}{\beta p}\ \le\ 0.63\,x(Q\cap\cH)+\gamma+t .
+\]
+
+\subsubsection{Two orientations}
+Consider two terminals $S_1,S_2$ at $P$ with complementary intersections with $P$, hence the same interface $J$. They are
+disjoint by submodularity, using $J$ between their differences. Put $W=S_1\cup S_2$ and
+$Q_i=\delta(S_i)\setminus J$. Then
+\[
+x(J)\ \le\ x(S_1,S_2)\ \le\ 1+t,\qquad x(Q_i)\ \le\ Z:=1+\gamma/2+t=1.00175 .
+\]
+Writing $\bar\sigma_k$ for the clean discount on $k$, we claim
+\begin{equation}\label{eq:two-sides}
+\sum_k\EE\max_{i=1,2}\bigl\{\bar\sigma_k(\delta(S_i))\one_{\{S_i\text{ odd}\}}\bigr\}\ \le\ 0.870\,\beta p .
+\end{equation}
+The left-hand side is an upper bound on $\EE\max\{d_1,d_2\}$,
+since a maximum of sums is at most the sum of the maxima. The dual bound in Figure~\ref{fig:shared-dual} applies to any
+$f\in J$, even when $J$ contains no marked bundle.
+
+If either $Q_i$ contains a whole separated bundle, that side costs at most $Z-(1-a/2)=0.01025$ and the single-terminal
+bound suffices on the other. If $x(\delta(W)\setminus\cH)\ge0.99$, the marked mass in the two $Q_i$, counted with multiplicity, is at
+most $2Z-0.99$, and $0.63(2Z-0.99)+2(\gamma+t)<0.870$.
+
+Otherwise $W$ is below the top, since all root labels are unmarked. Every node split by $W$ is a strict ancestor of $P$, since $W$ contains $P$ and
+a split by $W$ is a split by some $S_i$. At the lowest such node $D$, $W$ separates at least one marked bundle
+$g$, as the interface has mass at least $1-\gamma/2>0.99$. Each such $g$ joins the child $A_g$ containing $P$ to a
+child outside $W$. Otherwise one $S_i$ would separate $g$ in full. There are at most two such bundles, since each has mass at least $1-a/2$ and
+$x(Q_1)+x(Q_2)\le2Z$.
+
+\subsubsection{The side chosen by a bundle}
+Fix such a $g$. We call its choice \emph{successful} when $C_g,A_g,B_g$ induce trees. By
+Fact~\ref{fact:inside}, this has probability at least $G_0:=1-a/2-\gamma=0.9885$. On success exactly one
+$g$-label is used. Since $A_g\subseteq W$ and $B_g\cap W=\emptyset$, this label meets exactly one of the
+two shores. Let $s_i$ be the probability it meets $S_i$ given success, numbering the sides so
+$s=s_1\ge1/2$ and $s_2=1-s$. Since success contributes exactly one to $N(g)$,
+\[
+\EE\bigl[N(g)\one_{\text{failure}}\bigr]\ \le\ x(g)-1+\tfrac12\bigl(e(C_g)+e(A_g)+e(B_g)\bigr)=e(A_g)+e(B_g)\ \le\ 2\gamma .
+\]
+Thus $G_0s_i\le x(g\cap Q_i)\le s_i+2\gamma$. In particular,
+$g$ is nonexceptional on side one, since $G_0/2>\gamma+t$.
+
+For side $i$, we condition on $\cA_k$ for a nonexceptional
+bundle $k$ meeting $Q_i$ such that either $k=g$ or the parent of $k$
+is a strict ancestor of $D$. In the latter case the child of
+this parent containing $P$ also contains $D$. Thus
+$C_g\subseteq W_k$ in both cases. Write
+\[
+Y_i=N(\delta(S_i)\setminus g),\qquad w=s-\tfrac12,\qquad m_i=Z-G_0s_i .
+\]
+To compute parity we use the actual side chosen by $g$ on success and a fresh coin with probabilities
+$(s,1-s)$ on failure. By Fact~\ref{fact:inside}, given success the $g$-label is independent of all labels
+outside $g$. This remains true under $\cA_k$, since changing the successful label preserves connectivity on
+$W_k$ and its boundary labels. Thus the resulting coin is independent of $Y_i$ given $\cA_k$.
+
+By Lemma~\ref{lem:pair} and Fact~\ref{fact:inside} applied inside $W_k$, the conditional probability of
+failure is at most $\varrho:=1-G_0=0.0115$. Even on failure, adding the indicator of side $i$ to $Y_i$
+gives an odd count with probability at least $1-s$. Thus to upper bound the probability that $S_i$ is odd,
+it suffices to add $\varrho s$ to the probability computed using the coin.
+
+For side one,
+\[
+\PP(Y_1\text{ even}\mid\cA_k)\ \le\ \EE[Y_1\mid\cA_k]-1+2\,\PP(Y_1=0\mid\cA_k)\ \le\ \kappa m_1+(u+\gamma)/2 .
+\]
+Indeed, missing $J$ disconnects $T[P]$, an event of conditional probability at most $\gamma/2$.
+The mass counted by $Y_1$ is at most $2+t-G_0s=1-\gamma/2+m_1$. Since $J$ is internal to $W_k$
+and $x(J)\ge1-\gamma/2$, the exterior portion has mass at most $m_1$. Hence conditioning can increase the mean by at most
+$u/2+(\kappa-1)m_1$.
+
+For side two the conditional mean of $Y_2$ is within $0.203$ of $1+s$, since $x(\delta(S_2)\setminus g)$
+differs from $1+s$ by at most $\max\{2\gamma,\varrho/2+t\}=0.006$ and $1-1/\kappa+u/2+0.006<0.203$.
+Its mean is at distance at least $s-0.203$ from every odd integer, so
+$\EE[(-1)^{Y_2}\mid\cA_k]\ge-e^{-2(s-0.203)}$. Using the side coin, we thus obtain the following
+bounds, each for $k$ nonexceptional on the corresponding side.
+\begin{align*}
+\PP(S_1\text{ odd}\mid\cA_k)\ &\le\ \sA:=\tfrac12+\varrho s+w\,(2\kappa m_1+u+\gamma-1),\\
+\PP(S_2\text{ odd}\mid\cA_k)\ &\le\ \sB:=\tfrac12+\varrho s+w\,e^{-2(s-0.203)} .
+\end{align*}
+
+If $S_2\not\subseteq A_g$, the labels of $g$ in $Q_2$ are exceptional, so $G_0(1-s)\le\gamma+t$ and $s>0.996$. Hence
+$\sA<0.05$ and $m_1<0.018$. Charging $g$ and the rest of $Q_1$ separately, then using the single-terminal estimate on
+$Q_2$, gives $(s+0.006)\sA+m_1+0.63Z+\gamma+t<0.71$, proving~\eqref{eq:two-sides}.
+
+\subsubsection{Paying only once for the same bundle}
+Since $A_g\subseteq W$ and $S_1\subseteq A_g$, we may therefore
+assume that $W=A_g$, as in
+Figure~\ref{fig:two-terminals}. We first charge $g$ on side one,
+and then bound the additional charge needed on side two.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  piece/.style={draw,ellipse,minimum width=1.5cm,minimum height=0.85cm,fill=blue!6},
+  alt/.style={dashed,line width=0.8pt,teal!70!black}]
+\draw[rounded corners=6pt,fill=black!3] (-1.3,-1.35) rectangle (4.3,1.3);
+\node[anchor=south west] at (-1.2,-1.3) {$W=A_g$};
+\node[piece] (S1) at (0,0) {$S_1$};
+\node[piece] (S2) at (3,0) {$S_2$};
+\node[piece] (B) at (7.2,0) {$B_g$};
+\draw[line width=0.9pt] (S1)--node[below] {$J$} (S2);
+\draw[alt] (B) to[bend right=30] node[above,black,pos=0.25] {$s$} (S1);
+\draw[alt] (B) to[bend left=22] node[below,black,pos=0.4] {$1-s$} (S2);
+\end{tikzpicture}
+\caption{The main case for two terminals. On success the tree uses one label of $g$. The dashed alternatives
+show which cut it crosses. Its side can be sampled after the rest of the tree.}\label{fig:two-terminals}
+\end{figure}
+
+If both shores are odd, we need only pay the positive part of
+$x(g\cap Q_2)-x(g\cap Q_1)$, which is at most
+\[
+(1-s+2\gamma-G_0s)_+=(0.01175-1.9885\,w)_+ .
+\]
+We can improve the side-one bound for $k=g$ itself. A clean discount on $g$ implies success. Indeed, $C_g$ induces a
+tree, by the definition of cleanliness or because $C_g=W_g$ if neither extremal shore is small. Intersecting it with the two
+extremal trees shows that $A_g,B_g$ also induce trees. Thus we can omit the error $\varrho s$ in the coin bound
+when charging a clean discount. This saves at least $\varrho\,G_0s^2$, since $x(g\cap Q_1)\ge G_0s$.
+
+There is a further saving. Write $U=U_g^1$ for the extremal shore containing $W$ and $\cC$ for the event
+that the discount on $g$ is clean. On $\cC$, $Y_1$ counts links from $S_1$ to $U\setminus S_1$ and to
+the exterior of $W_g$, since the unique edge between the extremal shores belongs to $g$. Given $\cA_g$,
+the side coin is independent of $(\one_{\cC},Y_1)$, since changing the successful label preserves all
+the tests. In particular,
+\[
+\PP(\cC,\,S_1\text{ odd}\mid\cA_g)=(1-s)\,\PP(\cC\mid\cA_g)+2w\,\PP(\cC,\,Y_1\text{ even}\mid\cA_g).
+\]
+We bound the joint event in the last term directly.
+
+If $U=W$, the internal count is at least one on $\cC$. By
+\eqref{eq:clean-test}, given $\cA_g$ the probability that $\cC$
+holds and this count exceeds one is at most
+$x(S_1,S_2)-1+e(W)/2=(e(S_1)+e(S_2))/2\le t$.
+The exterior label hits $S_1$ with probability at most $\kappa m_1$.
+Hence we may replace $\kappa m_1+(u+\gamma)/2$ by $\kappa m_1+t$
+in the bound for side one. Also, $W$ is even on $\cC$, so side
+two cannot be odd alone.
+
+If $W\subsetneq U$, the exclusions forbid exterior links at $W$
+since $W=A_g$, and $e(U)\le t$. On $\cC$, $Y_1$ now counts only
+internal links and is at least one. Thus~\eqref{eq:clean-test}
+applied to $S_1$ bounds $\PP(\cC,\,Y_1\text{ even}\mid\cA_g)$ by
+\[
+2+t-G_0s-1+t/2\ \le\ m_1 .
+\]
+This saves an additional $2w(\kappa-1)G_0sm_1$ beyond the preceding replacement.
+If only side two is odd, then $W$ is odd. On $\cC$ the only edge from $W$ to $V\setminus U$
+belongs to $g$, so there must be at least two edges from $W$ to $U\setminus W$.
+By~\eqref{eq:clean-test} applied to $W$ and $x(g)\ge1-a/2$, the probability of this case together with
+$\cC$, given $\cA_g$, is at most $e(W)+a/2+t/2\le0.011625$. The extra payment after the additional
+saving is at most
+\[
+0.011625\,(1-s+0.006)-2w(\kappa-1)G_0sm_1\ \le\ (0.006-0.11\,w)_+ ,
+\]
+using $m_1\ge1-s+0.006$ and $2(\kappa-1)G_0s\ge0.22$.
+In both cases, including the charge when both shores are odd,
+the correction to $x(g\cap Q_1)\sA$ is at most
+\[
+\sE(w)=(0.018-0.11\,w)_+-\varrho\,G_0s^2-2wG_0s\bigl((u+\gamma)/2-t\bigr).
+\]
+
+\subsubsection{Combining the charges}
+If there are two such bundles at $D$, we apply the calculation separately to each, choosing its own heavier side. Each
+costs at most $(s+0.006)\sA+\sE(w)<0.40$. Indeed, expanding and dropping the negative cubic term gives the upper bound
+$0.254+0.627w-0.981w^2+(0.018-0.11w)_+<0.40$. The remaining mass is at most $2Z-2(1-a/2)<0.021$,
+giving~\eqref{eq:two-sides}.
+
+Suppose now there is just one such bundle $g$. A marked bundle meeting the cuts with parent strictly above $D$ is
+nonexceptional, since $W=A_g$. Among marked labels in $Q_1\cup Q_2$ with parent at or below $D$, those outside
+$g$ belong to $E(S_1,S_2)\setminus J$. These labels cost at most $x(S_1,S_2)-x(J)\le\gamma/2+t=0.00175$ in
+total, as each is charged only once. We use the bounds $\sA,\sB$ for the other contributions. Side one including
+$g$ has mass at most $Z$, and side two apart from $g$ has mass at most $m_2$.
+
+To bound the exponential term in $m_2\sB$, we use
+\[
+m_2\,e^{-2(s-0.203)}\ \le\ 0.2923-0.156\,w .
+\]
+Indeed, as a function of $s$, the left-hand side is concave up
+to $m_2=G_0$ and convex afterwards. Its tangent at $s=0.7$ lies
+below the line on the right and still dominates the left-hand
+side at $s=1$. Since $\sA=0.50575+0.28295w-2.43171w^2$, we obtain
+\[
+0.00175+\sE(w)+Z\sA+m_2\sB\ \le\ 0.7623+1.06\,w-2.614\,w^2+(0.018-0.11\,w)_+\ <\ 0.870 .
+\]
+The last inequality follows by completing the square in each
+of the two quadratics. This proves~\eqref{eq:two-sides}.
+
+\subsubsection{Where to charge a terminal}
+We first consider terminals whose interface $J$ meets $\cH$. We assign each to one marked bundle
+$h\subseteq J$, consistently for equal interfaces. The parent of $h$ is $P$. We also assign each deferred
+shore to its indicated bundle. All shores assigned to $h$ are extremal for $h$, so there are at most two.
+If one is deferred, the expected maximum clean discount on odd shores in our units is at most $0.03+0.64$
+by Appendix~\ref{app:defer} and the single-terminal bound.
+
+If two terminals $S_1,S_2$ are assigned to $h$, they are disjoint by submodularity.
+Put $U_i=S_i\cap P$, $J_i=E(U_i,P\setminus U_i)$ and $M=P\setminus(U_1\cup U_2)$.
+If $M$ is nonempty, the splitting identity and $x(U_1,U_2)\ge x(h)$ give
+\[
+x(J_1)+x(J_2)=2x(U_1,U_2)+x(U_1\cup U_2,M)\ \ge\ 3-a-\gamma/2 .
+\]
+Thus, for $Q_i=\delta(S_i)\setminus J_i$, we have
+$x(Q_1)+x(Q_2)\le1+a+\gamma/2+2t$, and the single-terminal bounds
+suffice. If $M$ is empty, we use~\eqref{eq:two-sides}. In all cases,
+the expected maximum clean discount on the odd shores assigned
+to $h$ is at most $0.870\,\beta p$. Since every $f\in h$ crosses
+all these shores, their dual prices sum to at most $c_f$, and
+hence to at most $c(x|_h)/x(h)$. Multiplying by the maximum
+discount and summing over the bundles gives a charge of at most
+\[
+\frac{0.870}{1-a/2}\,\beta p\,(L-L_0)\ \le\ 0.8775\,\beta p\,(L-L_0).
+\]
+
+For interfaces disjoint from $\cH$, we group terminals in advance by the unordered partition
+$\{U,P\setminus U\}$ of $P$. The chain property gives at most one terminal for each orientation. Using the
+independent reference tree $R$, we retain $S$ when $R$ induces trees on $P,U,P\setminus U$. The failure
+probabilities sum to at most $(e(P)+e(U)+e(P\setminus U))/2=e(P)+x(J)-1$. Thus the retention probability satisfies
+\[
+\pi_S\ \ge\ 2-x(J)-e(P)\ \ge\ x(Q)-\gamma-t .
+\]
+On retention there is a unique edge of $R$ in $J$, to which we assign the charge. Its endpoints have lowest
+common ancestor $P$, and deleting the edge in $R[P]$ recovers the partition. Hence any one reference edge pays for
+only one group, whose members share the same retention event.
+
+If both orientations are present, $x(J)\le1+t$ and hence
+$\pi_S\ge1-\gamma-t$. On retention, we charge
+$p_S\bar\sigma(\delta(S))/\pi_S$, preserving the expected charge
+by independence. By~\eqref{eq:two-sides}, the expected maximum
+of the multipliers $\bar\sigma(\delta(S))/\pi_S$ on the odd
+shores is at most $0.870\,\beta p/(1-\gamma-t)<0.8729\,\beta p$.
+
+If only one orientation is present, $\pi_S$ can be small or
+even zero. Let $D_S$ consist of the nonexceptional marked labels
+in $Q$ whose bundle is not separated by $S$, and let $b$ be
+the exceptional mass in $Q$. Then
+$x(D_S)+b\le x(Q)\le\pi_S+\gamma+t$. Write
+$z_S=\bar\sigma(D_S)/x(D_S)$, setting it to zero if $x(D_S)=0$.
+On odd $S$, since $0\le z_S\le\beta$ and $b\le\gamma+t$, we have
+\[
+\bar\sigma(\delta(S))\ \le\ (\pi_S+\gamma+t-b)\,z_S+b\beta\ \le\ \pi_Sz_S+(\gamma+t)\beta .
+\]
+We charge $p_Sz_S$ on retention. By independence this accounts
+for $p_S\pi_S z_S$ in expectation. The single-terminal bound on
+each nonexceptional bundle gives
+$\EE[z_S\one_{\{S\text{ odd}\}}]\le0.63\,\beta p$.
+We charge the residual $p_S(\gamma+t)\beta$ directly to $J$,
+in proportion to the $x$-values of its labels. By dual feasibility
+and $x(J)\ge1-\gamma/2$, these residuals total at most
+$(\gamma+t)\beta L_0/(1-\gamma/2)\le0.0284\,\beta pL_0$.
+
+Finally, fix $R$. For each reference edge, the dual prices in
+its assigned group sum to at most its cost. Thus we pay at most
+this cost times the largest multiplier on an odd shore in the
+group. Since $R$ is independent of the sample and the acceptance
+coins, the above bounds on the expected multipliers still apply.
+Only edges outside $\cH$ pay, and their expected total cost is
+at most $L_0$. Including the residuals, the charge is at most
+$0.9013\,\beta pL_0$.
+
+\subsection{The saving}\label{app:saving}
+The expected discount is $\beta p(L-L_0)$. We apply the terminal
+estimates and~\eqref{eq:nonterminal} in~\eqref{eq:join-dual}.
+Since $L_0\le0.072L$, the saving on the join in units of $L$ is at least
+\[
+\beta\Bigl(0.115\bigl(0.1225\,(1-0.072)-0.9013\cdot0.072\bigr)-0.003972\Bigr)\ >\ 1.01\cdot10^{-7}.
+\]
+Adding $\EE\,c(T)=L$ proves Lemma~\ref{lem:certificate}. \qed
+%% ---------- end appB-certificate.tex ----------
+%% ---------- begin appC-pair.tex ----------
+\section{The exterior pair: proof of Lemma~\ref{lem:pair}}\label{app:pair}
+
+Conditioning on exactly one edge of $T$ in each of $A$ and $B$ may favor a few labels.
+We use a flow to control this bias and avoid the labels in $D$. In this appendix $p=0.115$,
+$\kappa=1.23$ and $\tau=0.02075$ are as in Lemma~\ref{lem:pair}, and the letters
+$d,g,z,w,b,q,\xi,H,R$ denote quantities local to the proof.
+
+\begin{proof}[Proof of Lemma~\ref{lem:pair}]
+We call a pair of labels \emph{eligible} if $T[P]$ is connected and the two labels constitute the whole
+boundary of $P$ in $T$. For $A'\subseteq A\setminus D$ and $B'\subseteq B\setminus D$, let
+\[
+C=\delta(P)\setminus(A'\cup B'),\qquad d=1-x(C\setminus D)-\tau .
+\]
+It suffices to show that
+\begin{equation}\label{eq:flow-cut}
+\PP\bigl(\text{eligible pair in }A'\times B'\bigr)\ \ge\ p\,\bigl(1-\kappa(1-d-\tau)\bigr).
+\end{equation}
+Indeed, give each arc from $A\setminus D$ to $B\setminus D$ capacity equal to the probability
+that the pair is eligible, and each source or sink arc at label $j$ capacity $\kappa px_j$.
+For a cut with source-side rows $A'$ and sink-side columns $B'$, the latter arcs contribute
+$\kappa p\,x(C\setminus D)=\kappa p(1-d-\tau)$. Thus~\eqref{eq:flow-cut} guarantees a flow of value $p$ by the
+max-flow min-cut theorem.
+We accept an eligible pair of positive flow with probability equal to its flow divided by its capacity,
+rejecting all other pairs. The acceptance event $\cA_P$ has probability $p$, and the conditional
+probability of each label $j$ is at most $\kappa x_j$. Since we use only the boundary and a fresh coin
+after testing connectivity, the internal tree retains its conditional law by Fact~\ref{fact:inside}.
+
+\subsection*{Conditioning}
+Assume that the right side of~\eqref{eq:flow-cut} is positive, so $d>0$. We first condition on
+$T[P]$ being connected, an event of probability at least $0.99$ by Fact~\ref{fact:inside}. The contracted tree
+has marginals $\mu\le x$ on the boundary, with $\mu(\delta(P))=2+g$, $0\le g\le0.02$, since the total
+decrease is at most $(x(\delta(P))-2)/2$. In particular,
+\[
+\mu(A')\ \ge\ 2+g-1.01-x(C\setminus D)-0.01075=d+g=:z
+\]
+and similarly for $B'$. We also condition on missing $C$, an event of probability at least $1-\mu(C)\ge d$.
+By negative correlation applied one deletion at a time, the remaining marginals can only increase,
+by $\mu(C)$ in total. The conditional means on $A'$ and $B'$ are thus each at least $z$ and sum to
+at least $2+g-\mu(C)\ge1+z$ and at most $2+g$. Also $z\le1-\tau+0.02<1$.
+
+\subsection*{A determinantal description}
+The boundary indicators under these conditions form a determinantal process~\cite[Chapter~4]{LP16}. Its kernel is
+the restriction to $A'\cup B'$ of the weighted tree projection after contracting $P$ and deleting $C$,
+by Cauchy--Binet on the orthonormalized incidence matrix. For boundary marginals we take a convergent
+subsequence of the projections in the approximation of Section~\ref{sec:sample}. Their principal minors
+converge to the corresponding inclusion probabilities.
+
+Since the boundary cannot be empty, some unit eigenvector $v$ has eigenvalue one. We include each
+other orthonormal eigenvector $\psi_i$ independently with probability equal to its eigenvalue, then
+use the projection process on the selected span including $v$. This follows by Cauchy--Binet on
+inclusion probabilities.
+
+Interchanging sides if necessary, let $w=\|v_{A'}\|^2\le1/2$. If $i$ is the only additional
+eigenvector selected, the probability of hitting both sides is
+\[
+w+(1-2w)\,\|(\psi_i)_{A'}\|^2+2\,\langle v_{A'},(\psi_i)_{A'}\rangle^2 ,
+\]
+by summing squared two-row minors and using orthogonality. We call the selection of $\psi_i$ a
+success and color it red independently with probability $\|(\psi_i)_{A'}\|^2$, and blue otherwise. Thus, we can count a sole
+success with weight $w$, plus $1-2w$ more if red. The red mean is at least $z-w$ by the bound on
+the conditional mean on $A'$. If $w>z$, we lower the weight $w$ to $z$ and use only blue. Otherwise we reduce
+the coloring probabilities proportionally. In both cases we make the red mean exactly $b=z-w$.
+
+The successes have total mean in $[z,1+g]$. If it exceeds one, we independently thin only
+blue successes to bring it to one. This is possible since $b\le1$. The resulting mean $q$ lies in $[z,1]$.
+Let $H$ be the probability that exactly one success is retained and $R$ the probability that this
+occurs and the retained success is red.
+The expected number discarded is at most $g$, and the probability of both a retained red and a discarded
+blue is at most $bg$ by independence across distinct indices. Thus, the conditional probability
+of an eligible pair in $A'\times B'$ is at least $wH+(1-2w)R-gz$, since $gw+gb(1-2w)\le gz$.
+
+\subsection*{Three alternatives}
+We now count only retained successes. Put $f(y)=(2-y)/(2+y)\le e^{-y}$ on $[0,1]$. The one-success
+bound used in Fact~\ref{fact:counts} gives $H\ge qf(q)$. We also have
+\[
+R\ \ge\ b\,\PP(\text{no successes})\ \ge\ b\,(2-q-H)/2,\qquad R\ \ge\ b\,f(b)\,(1-q+b).
+\]
+For the first bound we sum over the red index and use $(q-H)/2$ to bound the probability of at
+least two successes. For the second, assume $b>0$ and condition on no blue success, an event of
+probability at least $1-q+b$. The red indicators remain independent with total mean between $b$ and $b/(1-q+b)\le1$. The bound follows since $ye^{-y}$ is increasing on $[0,1]$.
+
+If $2w\ge(1-2w)b$, we use the first bound for $R$ and then the lower bound for $H$. This gives
+$wH+(1-2w)R\ge f(q)\,(wq+(1-2w)b)$. The right side is concave in $q\in[z,1]$, so its endpoints
+give the two alternatives
+\[
+f(z)\bigl(2w^2-(1+z)w+z\bigr),\qquad (2w^2-2zw+z)/3\ \ge\ z(2-z)/6 .
+\]
+Otherwise, we use $H\ge2-q-2R/b$ and the second bound for $R$. Writing $\xi=q-b$, we obtain
+$w(1-b)\xi+(1-w)b(1-\xi)f(b)$. This decreases in $\xi$ since $w<(1-w)b$ and $1-b\le f(b)$.
+Substituting $\xi=1-b$ gives our third lower bound
+\[
+w(1-b)^2+(1-w)\,b^2f(b).
+\]
+
+\subsection*{Three lines}
+On each of the following intervals, the corresponding line $\ell(z)$ bounds all three alternatives from below.
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+$z$ & $[0,1/3]$ & $[1/3,0.52]$ & $[0.52,1]$\\
+\midrule
+$\ell(z)$ & $0.36z-0.042$ & $0.27z-0.0124$ & $0.065z+0.0944$\\
+\bottomrule
+\end{tabular}
+\end{center}
+First, $U(y)=y^2f(y)\ge0.36y-0.042$ on $[0,1]$. Up to the inflection point $\sqrt[3]{16}-2$ we use
+the tangent at $0.278$, whose slope and intercept exceed $0.36$ and $-0.042$, respectively. We then
+use concavity and the value at one. For $z\le1/3$, the first alternative is minimized at $w=z$,
+the second is at least $U(z)$, and the third is at least
+$0.36z-0.042+w\bigl((1-b)^2-0.36b-0.318\bigr)\ge0.36z-0.042$ since $b\le1/3$.
+For $z\ge1/3$, we complete squares in $w$, using $(1-b)^2\ge0.75-b$ and the bound on $U(b)$ for the
+third alternative. This gives
+\[
+f(z)\bigl(z-(1+z)^2/8\bigr),\qquad z(2-z)/6,\qquad 0.36z-0.042-(1.36z-0.432)^2/5.44 .
+\]
+All three expressions are concave (the first has second derivative $1/4-17/(2+z)^3$), so it suffices
+to check the endpoints $1/3$, $0.52$ and $1$ of the last two intervals.
+
+\subsection*{The flow inequality}
+Finally, for each of the three lines,
+\[
+0.99\,d\,\bigl(\ell(d+g)-g(d+g)\bigr)\ \ge\ p\,\bigl(1-\kappa(1-d-\tau)\bigr).
+\]
+For each fixed line the difference is concave in $g$. At $g=0$ and $g=0.02$ it is a quadratic in $d$
+with positive leading coefficient. Indeed, for $\ell(z)=\ell_1z+\ell_0$ its minimum is
+\[
+p\,\bigl(\kappa(1-\tau)-1\bigr)-\frac{(\Theta g+0.99\,\ell_0-p\kappa)^2}{4\Theta}\ >\ 0.000016,
+\qquad \Theta=0.99\,(\ell_1-g).
+\]
+Since the two conditioning events occur jointly with probability at least $0.99d$ and
+$wH+(1-2w)R\ge\ell(d+g)$ for the line corresponding to $z=d+g$, this proves~\eqref{eq:flow-cut}.
+\end{proof}
+%% ---------- end appC-pair.tex ----------
+
+\end{document}
