@@ -19,7 +19,7 @@ The [paper](paper/main.pdf) gives a randomized polynomial-time algorithm with th
 
 ## Overview
 
-In our [work on graphic TSP](https://arxiv.org/abs/2611.13585), we started with the entire graph $G$, added a join for its odd-degree vertices, and deleted both copies of selected doubled edges, restoring connectivity when necessary. We introduced `StarReconnectionLP` to optimize parity correction and deletions jointly while accounting for the cost of restoring connectivity.
+In our [work on graphic TSP](https://arxiv.org/abs/2611.13585), we started with the entire graph $G$, added a join for its odd-degree vertices, and deleted both copies of selected doubled edges, restoring connectivity when necessary. In `StarDeletionLP`, we required that at least one edge of each removable star survive the deletions. We introduced `StarReconnectionLP` to relax this restriction and optimize parity correction and deletions jointly while accounting for the cost of restoring connectivity.
 
 In September 2026, we began exploring the same idea for metric TSP. Here our starting point was a sampled spanning tree $T$. After adding a join $J$ for the odd-degree vertices of $T$, we wanted to delete both copies of selected edges in $T\cap J$. Unfortunately, we could not apply our graphic TSP argument directly. Our construction of removable stars relied on a depth-first search (DFS) tree. In the underlying unweighted graph, every spanning tree costs $n-1$. In the metric setting, however, we could not guarantee a DFS tree of cost at most the value of the subtour LP.
 
@@ -41,7 +41,11 @@ Doubling a spanning tree of the original graph costs at most $2\beta(n-1)$, whil
 
 Suppose $J$ contains a tree edge $e$ incident to $v$ and a nontree edge $vw$. If the path in $T$ from $v$ to $w$ starts with $e$, then $vw$ reconnects the two sides when we delete both copies of $e$. We wanted a removable star that grouped $e$ with $vw$, so that the same argument would work for many edges at once.
 
-We constructed three systems of removable stars from the sampled tree. Our aim was to analyze the weighted `StarReconnectionLP` for the best of the three. When the subtour LP solution is sufficiently far from integral, can we beat $3/2$ in expectation by a constant depending only on $\beta$?
+We constructed three systems of removable stars from the sampled tree. Our aim was to analyze the weighted `StarReconnectionLP` for the best of the three.
+
+A useful way to analyze `StarReconnectionLP` is to first remove all removable stars from the graph, find a join for the odd-degree vertices of the remaining graph, and double the cheapest edge of each star missed by the join. (On the sampled tree, removing a star is identical to reserving its unique tree edge, as we do in this manuscript.)
+
+When the subtour LP solution is sufficiently far from integral, can we beat $3/2$ in expectation by a constant depending only on $\beta$?
 
 1. **Left-to-right depth-first preorder.** Group the parent edge of each nonroot vertex with its nontree edges to earlier vertices.
 2. **Right-to-left depth-first preorder.** Reverse the order of the children at every vertex and form the same groups.
@@ -57,7 +61,9 @@ The [maximum-entropy sampling method of Karlin, Klein and Oveis Gharan](https://
 
 Karlin et al. bound the expected cost of a minimum join. In the bounded-weight case, we wanted to account for the savings from deletions as well. Let $x$ denote our chosen optimal solution of the subtour LP on the metric completion. We first sampled a spanning tree $T$ using the maximum-entropy method with edge marginals derived from $x$. With $T$ fixed, we chose one of the three removable systems and decomposed $x/2$ into a convex combination of incidence vectors of joins for the odd-degree vertices of $T$.
 
-Whenever a join $J$ in this decomposition contained both the tree edge $e$ of a star and a nontree edge of the same star, we deleted both copies of $e$ from $T+J$, saving $2c_e$. Each star retained at least one edge, so we could make all these deletions simultaneously without disconnecting the graph. Deleting two copies also preserved parity. The expected cost after deletion gave an upper bound on the optimum of the weighted `StarReconnectionLP`.
+Following the idea behind `StarDeletionLP`, we looked for doubled edges to delete after finding the join. Whenever a join $J$ in this decomposition contained both the tree edge $e$ of a star and a nontree edge of the same star, we deleted both copies of $e$ from $T+J$, saving $2c_e$. Each star retained at least one edge, so we could make all these deletions simultaneously without disconnecting the graph. Deleting two copies also preserved parity.
+
+To analyze the weighted `StarReconnectionLP`, we started with the spanning subgraph $F$ consisting of all edges outside the chosen removable stars. We then chose a join in the original graph for the odd-degree vertices of $F$, added it to $F$, and restored connectivity by doubling the cheapest edge of each star missed by the join.
 
 The analysis led to a natural distinction. If two edges incident to a vertex each carry nearly one unit of LP mass, little remains for alternative connections. When enough mass lay on edges with LP values bounded away from zero and one, we used the sampled tree and the three star families to obtain simultaneous deletions. In the nearly integral case, the edges with LP values close to one guided a different choice of spanning tree, followed by ordinary parity correction. This is similar to [Algorithm 2 of Oveis Gharan, Saberi and Singh](https://www2.isye.gatech.edu/~msingh94/publications/tsp.pdf) for graphic TSP, which uses a modified Christofides algorithm when $x$ is nearly integral and maximum-entropy rounding otherwise.
 
@@ -75,7 +81,7 @@ The Lean proof establishes $\varepsilon=10^{-7}$, giving an upper bound of $1.49
 
 ### Contributions
 
-The authors developed the bounded-weight strategy, which gives a uniform improvement over $3/2$ for each fixed $\beta$ when the underlying graph has edge lengths in $[1,\beta]$. They devised three recursive removal orders on the sampled tree (two depth-first preorders with opposite sibling orders and one bottom-up order) and proposed combining them with the maximum-entropy sampling method of [Karlin, Klein and Oveis Gharan (KKO)](https://arxiv.org/abs/2007.01409).
+The authors developed the bounded-weight strategy, which gives a uniform improvement over $3/2$ for each fixed $\beta$ when the underlying graph has edge lengths in $[1,\beta]$. They devised three recursive removal orders on the sampled tree (two depth-first preorders with opposite sibling orders and one bottom-up order) and proposed combining them with the maximum-entropy sampling method of [Karlin, Klein and Oveis Gharan (KKO)](https://arxiv.org/abs/2007.01409). The authors also introduced the idea of reserving tree edges before finding the join.
 
 OpenAI’s ChatGPT (GPT-6 Astra, GPT-6.2 and GPT-6.3) contributed substantially to developing the two reservation procedures, analyzing the nearly integral case and refining the quantitative estimates. ChatGPT and Codex agents wrote the new Lean development and assisted with verification and exposition.
 
@@ -147,4 +153,4 @@ The Lean code carries the [Apache License 2.0](LICENSE). The paper and its LaTeX
 
 ## Forthcoming work
 
-We plan to publish a fully AI-generated exposition of a stronger bound on [Hexagon Math](https://hexagonmath.org/) soon. The proposed improvement is $\varepsilon \approx 0.00003614185$, giving an approximation ratio of approximately $1.49996385815$.
+We plan to publish a fully AI-generated exposition of a stronger bound on [Hexagon Math](https://hexagonmath.org/) soon. The proposed improvement is $\varepsilon = 0.000100437308$, giving an approximation ratio of $1.499899562692$.
