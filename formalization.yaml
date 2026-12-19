@@ -2,7 +2,7 @@
 version: "v0.4"
 
 project:
-  name: "An Improved Approximation Ratio for Metric TSP via Double-Edge Deletion"
+  name: "A 1.4999999-Approximation Algorithm for Metric TSP"
   description: >-
     For every finite metric TSP instance with at least three vertices and every
     feasible point of the subtour elimination LP, there exists a Hamiltonian
@@ -17,7 +17,7 @@ classification:
   msc2020: ["90C27", "05C45", "68W25"]
 
 sources:
-  - title: "An Improved Approximation Ratio for Metric TSP via Double-Edge Deletion"
+  - title: "A 1.4999999-Approximation Algorithm for Metric TSP"
     authors: ["Swati Gupta", "Mehrdad Sohrabi", "Levent Tunçel"]
     type: paper
     location: "Theorem 1.1"

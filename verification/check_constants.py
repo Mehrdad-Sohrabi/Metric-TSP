@@ -1,4 +1,4 @@
-"""Numerical checks for An Improved Approximation Ratio for Metric TSP via Double-Edge Deletion.
+"""Numerical checks for A 1.4999999-Approximation Algorithm for Metric TSP.
 Run with Python 3. No third-party packages are required.
 All assertions use exact fractions. The exponential bounds use a rational
 Taylor enclosure. Monotonicity, concavity, and the graph arguments are

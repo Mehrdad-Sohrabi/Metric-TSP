@@ -1,4 +1,4 @@
-# An Improved Approximation Ratio for Metric TSP via Double-Edge Deletion
+# A 1.4999999-Approximation Algorithm for Metric TSP
 
 **Swati Gupta** · **Mehrdad Sohrabi** · **Levent Tunçel**
 
