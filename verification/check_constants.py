@@ -1,4 +1,4 @@
-"""Numerical checks for Recursive double-edge deletion for metric TSP.
+"""Numerical checks for An Improved Approximation Ratio for Metric TSP via Double-Edge Deletion.
 Run with Python 3. No third-party packages are required.
 All assertions use exact fractions. The exponential bounds use a rational
 Taylor enclosure. Monotonicity, concavity, and the graph arguments are

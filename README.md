@@ -1,4 +1,4 @@
-# Recursive double-edge deletion for metric TSP
+# An Improved Approximation Ratio for Metric TSP via Double-Edge Deletion
 
 **Swati Gupta** · **Mehrdad Sohrabi** · **Levent Tunçel**
 
