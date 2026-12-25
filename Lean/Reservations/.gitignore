@@ -1,0 +1,6 @@
+.lake/
+Audit.jsonl
+*.olean
+*.olean.*
+*.ilean
+*.ir

@@ -1,0 +1,249 @@
+/-
+Copyright (c) 2026 OpenAI. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: OpenAI, Karn Seth
+-/
+
+module
+-- upstream: candidate
+
+public import CslibFrontier.Init
+public import CslibFrontier.Computability.Circuit.Rational.QuantumMatrices
+public import CslibFrontier.Foundations.LinearAlgebra.Matrix.BlockEmbedding
+
+/-!
+# Block division and rank specialization
+
+Three algebraic tools for the rational hitting lists. Bivariate polynomials embed injectively
+into Hahn series over the lexicographically ordered group `QuantumLift.Exponents = ℤ ×ₗ ℤ`.
+A square block matrix over a division ring `D`, flattened through a faithful matrix
+representation `D →+* Matrix κ κ E`, is either invertible or loses at least `|κ|` in rank
+(block elimination). Finally, specializing the entries of a matrix along a `K`-algebra map
+`P →ₐ[K] K` cannot raise its rank over any field into which `P` embeds.
+
+## Main definitions
+
+* `Rational.PolynomialHahn.exponent`, `Rational.PolynomialHahn.variableSeries`,
+  `Rational.PolynomialHahn.embed`: bivariate polynomials as Hahn series over `ℤ ×ₗ ℤ`.
+* `Matrix.blockEmbedding`, `Rational.BlockDivision.kernelRows`: the entrywise extension of a
+  matrix representation of `D` to square block matrices over `D` and the induced kernel-row map.
+
+## Main results
+
+* `Rational.PolynomialHahn.charZero`: Hahn series over a characteristic-zero ring have
+  characteristic zero (a scoped instance, available after `open Rational.PolynomialHahn`).
+* `Rational.PolynomialHahn.embed_injective`: the Hahn-series embedding is injective.
+* `Rational.BlockDivision.rank_gap`: a block-embedded matrix is invertible or has rank at most
+  `(|m| - 1) * |κ|`.
+* `Rational.BlockDivision.isUnit_of_rank_gt`: rank above `(|m| - 1) * |κ|` forces invertibility.
+* `Rational.RankSpecialization.rank_le`: specialization cannot raise the generic rank.
+
+## References
+
+* Adapted from OpenAI's formalization [OpenAI2026RationalHitting] at revision
+  adc7f1241b42e322a6451854ab7e4b4c146bf78a (file
+  lean/OAI/Computability/RationalHitting/BlockDivision.lean), via the complexitylib port
+  [Schlesinger2026RationalHitting] at revision add0aca8ee0d71e68969f2cb45cf91554a50f787.
+-/
+
+@[expose] public section
+
+namespace Cslib.Circuits
+
+namespace Rational.PolynomialHahn
+open HahnSeries MvPolynomial
+open Rational.QuantumLift (Exponents)
+open scoped BigOperators
+noncomputable section
+
+/-- Hahn series over a coefficient ring of characteristic zero have characteristic zero. It is
+scoped, since both the class and the type are Mathlib's. -/
+scoped instance charZero {Γ R : Type*} [AddCommMonoid Γ] [PartialOrder Γ]
+    [IsOrderedCancelAddMonoid Γ] [NonAssocSemiring R] [CharZero R] : CharZero (HahnSeries Γ R) :=
+  CharZero.of_addMonoidHom (HahnSeries.C : R →+* HahnSeries Γ R).toAddMonoidHom
+    (map_one (HahnSeries.C : R →+* HahnSeries Γ R)) HahnSeries.C_injective
+
+variable {K : Type*} [Field K]
+
+/-- Embed a two-variable natural exponent vector into the ordered exponent group. -/
+def exponent (m : Fin 2 →₀ ℕ) : Exponents := toLex ((m 0 : ℤ), (m 1 : ℤ))
+
+/-- The exponent map `exponent` is injective. -/
+lemma exponent_injective : Function.Injective exponent := by
+  intro m n h
+  have h' : ((m 0 : ℤ), (m 1 : ℤ)) = ((n 0 : ℤ), (n 1 : ℤ)) := congrArg ofLex h
+  ext i
+  fin_cases i
+  · exact Int.ofNat.inj (Prod.mk.inj h').1
+  · exact Int.ofNat.inj (Prod.mk.inj h').2
+
+/-- The Hahn monomial corresponding to a polynomial variable. -/
+def variableSeries (i : Fin 2) : HahnSeries Exponents K :=
+  HahnSeries.single (if i = 0 then toLex (1, 0) else toLex (0, 1)) 1
+
+/-- Embed bivariate polynomials into the Hahn-series ring. -/
+def embed : MvPolynomial (Fin 2) K →+* HahnSeries Exponents K :=
+  eval₂Hom (algebraMap K _) variableSeries
+
+/-- `embed` maps `monomial m a` to `HahnSeries.single (exponent m) a`. -/
+lemma embed_monomial (m : Fin 2 →₀ ℕ) (a : K) :
+    embed (monomial m a) = HahnSeries.single (exponent m) a := by
+  rw [embed, eval₂Hom_monomial, Finsupp.prod_fintype _ _ (by simp)]
+  have he : (m 0 : Exponents) * toLex (1, 0) + (m 1 : Exponents) * toLex (0, 1) =
+      exponent m := by
+    change toLex ((m 0 : ℤ) * 1 + (m 1 : ℤ) * 0, (m 0 : ℤ) * 0 + (m 1 : ℤ) * 1) = _
+    simp [exponent]
+  simp [variableSeries, Fin.prod_univ_two, HahnSeries.single_pow,
+    HahnSeries.single_mul_single, HahnSeries.algebraMap_apply, HahnSeries.C_apply, he]
+
+private lemma embed_coeff (p : MvPolynomial (Fin 2) K) (m : Fin 2 →₀ ℕ) :
+    (embed p).coeff (exponent m) = p.coeff m := by
+  classical
+  conv_lhs => rw [p.as_sum, map_sum, HahnSeries.coeff_sum]
+  simp_rw [embed_monomial, HahnSeries.coeff_single, exponent_injective.eq_iff]
+  rw [Finset.sum_ite_eq]
+  split_ifs with h
+  · rfl
+  · exact (not_not.mp (mt mem_support_iff.mpr h)).symm
+
+/-- The Hahn-series embedding `embed` is injective. -/
+lemma embed_injective : Function.Injective (embed (K := K)) := by
+  intro p q hpq
+  ext m
+  simpa only [embed_coeff] using congrArg (HahnSeries.coeff · (exponent m)) hpq
+
+end
+end Rational.PolynomialHahn
+
+namespace Rational.BlockDivision
+open Module Matrix
+open scoped BigOperators
+noncomputable section
+variable {D E : Type*} [DivisionRing D] [Field E]
+variable {m κ : Type*} [Fintype m] [DecidableEq m] [Fintype κ] [DecidableEq κ]
+
+/-- A square matrix over a division ring whose row-multiplication map is injective is a unit. -/
+lemma unit_of_vecMul_injective (A : Matrix m m D)
+    (hA : Function.Injective A.vecMulLinear) : IsUnit A := by
+  let e := LinearEquiv.ofBijective A.vecMulLinear ⟨hA, LinearMap.injective_iff_surjective.mp hA⟩
+  refine ⟨⟨A, e.symm.toLinearMap.toMatrixRight',
+    Matrix.toLinearMapRight'.injective ?_, Matrix.toLinearMapRight'.injective ?_⟩, rfl⟩
+  · rw [Matrix.toLinearMapRight'_mul, Matrix.toLinearMapRight'_one]
+    change (LinearMap.toMatrixRight'.symm (LinearMap.toMatrixRight' e.symm.toLinearMap)).comp
+      e.toLinearMap = LinearMap.id
+    exact (congrArg (LinearMap.comp · e.toLinearMap) (LinearEquiv.symm_apply_apply _ _)).trans
+      e.symm_comp
+  · rw [Matrix.toLinearMapRight'_mul, Matrix.toLinearMapRight'_one]
+    change e.toLinearMap.comp
+      (LinearMap.toMatrixRight'.symm (LinearMap.toMatrixRight' e.symm.toLinearMap)) = LinearMap.id
+    exact (congrArg (e.toLinearMap.comp ·) (LinearEquiv.symm_apply_apply _ _)).trans e.comp_symm
+
+/-- A nonzero row of a division-ring kernel expands into d independent ordinary
+kernel rows after a faithful d-dimensional representation. -/
+def kernelRows (φ : D →+* Matrix κ κ E) (v : m → D) :
+    (κ → E) →ₗ[E] (m × κ → E) where
+  toFun x j := (x ᵥ* φ (v j.1)) j.2
+  map_add' x y := by ext j; simp [Matrix.add_vecMul]
+  map_smul' c x := by ext j; simp [Matrix.smul_vecMul]
+
+omit [Fintype m] [DecidableEq m] in
+/-- For a nonzero row vector `v`, `kernelRows φ v` is injective. -/
+lemma kernelRows_injective (φ : D →+* Matrix κ κ E) (v : m → D) (hv : v ≠ 0) :
+    Function.Injective (kernelRows φ v) := by
+  obtain ⟨j, hj⟩ : ∃ j, v j ≠ 0 := Function.ne_iff.mp hv
+  exact fun _ _ h => Matrix.vecMul_injective_of_isUnit ((isUnit_iff_ne_zero.mpr hj).map φ)
+    (funext fun α => congrFun h (j, α))
+
+/-- If `v ᵥ* A = 0`, then `kernelRows φ v x` lies in the left kernel of `blockEmbedding φ A`. -/
+lemma kernelRows_mem (φ : D →+* Matrix κ κ E)
+    (A : Matrix m m D) (v : m → D)
+    (hv : v ᵥ* A = 0) (x : κ → E) :
+    kernelRows φ v x ∈ (blockEmbedding φ A).vecMulLinear.ker := by
+  change (kernelRows φ v x) ᵥ* (blockEmbedding φ A) = 0
+  funext ⟨j, β⟩
+  change (∑ i : m × κ, (∑ γ, x γ * φ (v i.1) γ i.2) * φ (A i.1 j) i.2 β) = 0
+  rw [Fintype.sum_prod_type]
+  simp_rw [Finset.sum_mul, mul_assoc]
+  conv_lhs => arg 2; ext i; rw [Finset.sum_comm]
+  have heq : (∑ γ, ∑ i, ∑ α, x γ * (φ (v i) γ α * φ (A i j) α β)) =
+      (x ᵥ* φ ((v ᵥ* A) j)) β := by
+    simp only [Matrix.vecMul, dotProduct, map_sum, map_mul, Matrix.sum_apply,
+      Matrix.mul_apply, Finset.mul_sum]
+  rw [Finset.sum_comm, heq, hv]
+  simp
+
+/-- The rank gap obtained by block elimination over a division ring: a block-embedded matrix
+is invertible or has rank at most `(|m| - 1) * |κ|`. -/
+theorem rank_gap (φ : D →+* Matrix κ κ E) (A : Matrix m m D) :
+    IsUnit (blockEmbedding φ A) ∨
+      (blockEmbedding φ A).rank + Fintype.card κ ≤ Fintype.card m * Fintype.card κ := by
+  classical
+  refine or_iff_not_imp_left.mpr fun hu => ?_
+  have hk : A.vecMulLinear.ker ≠ ⊥ := fun h =>
+    hu ((unit_of_vecMul_injective A (LinearMap.ker_eq_bot.mp h)).map (blockEmbedding φ))
+  obtain ⟨v, hv, hv0⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hk
+  have hdim := LinearMap.finrank_le_finrank_of_injective
+    (f := (kernelRows φ v).codRestrict _ (kernelRows_mem φ A v hv))
+    fun _ _ h => kernelRows_injective φ v hv0 (congrArg Subtype.val h)
+  have hrank := (blockEmbedding φ A).vecMulLinear.finrank_range_add_finrank_ker
+  have heq : finrank E (blockEmbedding φ A).vecMulLinear.range =
+      (blockEmbedding φ A).rank := by
+    rw [← Matrix.mulVecLin_transpose, ← Matrix.rank, Matrix.rank_transpose]
+  rw [heq] at hrank
+  simp only [Module.finrank_pi, Fintype.card_prod] at hdim hrank
+  omega
+
+/-- A block-embedded matrix of rank above `(|m| - 1) * |κ|` is invertible. -/
+theorem isUnit_of_rank_gt (φ : D →+* Matrix κ κ E)
+    (A : Matrix m m D) (hq : 1 ≤ Fintype.card m)
+    (h : (Fintype.card m - 1) * Fintype.card κ < (blockEmbedding φ A).rank) :
+    IsUnit (blockEmbedding φ A) :=
+  (rank_gap φ A).resolve_right fun hgap => by
+    have : (Fintype.card m - 1) * Fintype.card κ + Fintype.card κ =
+        Fintype.card m * Fintype.card κ := by
+      rw [← Nat.succ_mul, Nat.succ_eq_add_one, Nat.sub_add_cancel hq]
+    omega
+
+end
+end Rational.BlockDivision
+
+namespace Rational.RankSpecialization
+open Matrix
+noncomputable section
+variable {K P E ι : Type*} [Field K] [CommRing P] [Field E]
+  [Algebra K P] [Fintype ι] [DecidableEq ι]
+
+/-- Specialization cannot raise the generic rank. This version requires no
+unstated minor criterion: a rank normal form supplies a nonzero minor after
+constant row and column changes. -/
+theorem rank_le (ev : P →ₐ[K] K) (inclusion : P →+* E)
+    (hinj : Function.Injective inclusion) (A : Matrix ι ι P) :
+    (ev.toRingHom.mapMatrix A).rank ≤ (inclusion.mapMatrix A).rank := by
+  classical
+  let S := ev.toRingHom.mapMatrix A
+  obtain ⟨V, U, e, -, -, hform⟩ := Matrix.exists_rank_normal_form S
+  let T := (algebraMap K P).mapMatrix V * A * (algebraMap K P).mapMatrix U
+  let j : Fin S.rank → ι := fun i => e.symm (Sum.inl i)
+  have hT : ev.toRingHom.mapMatrix T = V * S * U := by
+    simp only [T, map_mul]
+    congr 2 <;> ext r s <;> exact ev.commutes _
+  have hminor : ev.toRingHom.mapMatrix (T.submatrix j j) = 1 := by
+    change (ev.toRingHom.mapMatrix T).submatrix j j = 1
+    rw [hT, hform]
+    ext i k
+    simp [j, Matrix.submatrix, Matrix.one_apply]
+  have hdetE : (inclusion.mapMatrix (T.submatrix j j)).det ≠ 0 := by
+    rw [← inclusion.map_det]
+    refine fun h => zero_ne_one (α := K) ?_
+    have hd := ev.toRingHom.map_det (T.submatrix j j)
+    rwa [hinj (h.trans (map_zero inclusion).symm), map_zero, hminor, det_one] at hd
+  have hrk := Matrix.rank_of_det_ne_zero hdetE
+  simp only [Fintype.card_fin] at hrk
+  refine hrk ▸ (Matrix.rank_submatrix_le (inclusion.mapMatrix T) j j).trans ?_
+  simp only [T, map_mul]
+  exact (Matrix.rank_mul_le_left _ _).trans (Matrix.rank_mul_le_right _ _)
+
+end
+end Rational.RankSpecialization
+
+end Cslib.Circuits

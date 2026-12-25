@@ -1,0 +1,116 @@
+import Reservations.PathSparseAssembly
+import Reservations.PathResponsive
+
+/-!
+# Section 6.3, one strategy on the original metric
+
+Choose the response after computing each earlier multiset. Track
+precisely the kept labels, and charge exactly the unmarked incidences
+at blocked witnesses. This works for the same orientation certifying
+the two-terminal comparison.
+-/
+noncomputable section
+namespace Reservations.Grid.PriceFamily.Played
+open TSPGap Finset Classical RecursiveTSP RecursiveTSP.Price RecursiveTSP.Pricing Bands
+open Region.Schedule Region.Step Paths.Global Paths.Graphic Route Residual
+open Paths.Polygon.Problem (α ζ)
+set_option maxHeartbeats 5100000
+set_option maxRecDepth 8192
+variable {n : ℕ} {c x : Vec n} {d : Bands c x} {R : d.Region}
+  {hx : x ∈ subtourLP n} {L : d.Schedules hx} {T : Labels n} {W : Schedules.Realized L T}
+  {P : PriceFamily L (L.quoted (paperChords L))}
+  (a : Played P W)
+
+def afterPacking := ∑ R, R.price*∑ J ∈ (L.localPlan R).blocks.blocks,
+  (P.search R).sparseGap (a.dirs R) (a.pairs.earlier R) J
+
+namespace Tracking
+variable {a} (t : a.Tracking)
+
+structure Optimized : Prop extends t.Strategy where
+  endpoint : ∀ R, R.price * (∑ J ∈ (L.localPlan R).blocks.blocks,
+    (P.search R).topOffer (a.dirs R) (a.pairs.earlier R) J) +
+    R.price*(Column.B:ℝ)*t.byEnds R ≤ t.net R
+
+theorem toResponsive (h : t.Optimized) : t.Responsive := by
+  refine ⟨h.toStrategy,fun R => le_trans ?_ (h.endpoint R)⟩
+  exact add_le_add (mul_le_mul_of_nonneg_left (sum_le_sum fun J _ =>
+    (P.search R).offer_le (a.dirs R) (a.pairs.earlier R) (.inl rfl))
+      (d.positive R.level).le) le_rfl
+
+theorem optimize_for (P : PriceFamily L (L.quoted (paperChords L)))
+    (W : Schedules.Realized L T) (hn : 3 ≤ n) (hc : IsMetric c)
+    (full : ∀ R, (L.localPlan R).Full) :
+    ∃ a : Played P W, ∃ t : a.Tracking, t.Optimized := by
+  let i : Fin n := ⟨0,by omega⟩
+  let : Nonempty (Label n) := ⟨s(i,i)⟩
+  choose A hf hs ha hp using fun R => (P.search R).reserve hx (full R)
+  choose ans h using fun R G => (P.search R).assemble_sparse (A R) G hx (full R) (ha R)
+  let F : Reply L := ⟨fun R G => (ans R G).kit,fun R G => (ans R G).final⟩
+  obtain ⟨H,b,hb,hc',hr⟩ := PairRun.ranked F hc W
+  let a : Played P W := ⟨H,b,F,A,hc',hb,hf⟩
+  let z := fun R => ans R (b.earlier R)
+  have paid (R) : (z R).keep ≤ (a.reply.kit R (a.pairs.earlier R)).1 := by
+    change (z R).keep ≤ (z R).kit.1
+    rw [(z R).split]
+    exact le_self_add
+  let t : a.Tracking := ⟨fun R => (z R).keep,paid⟩
+  have eq (R) : t.pending R = copies (z R).edges (z R).index := by
+    change (z R).kit.1 - (z R).keep = _
+    rw [(z R).split,add_tsub_cancel_left]
+  have ready : P.Ready W a t := by
+    refine ⟨hr,?_⟩
+    intro R
+    exact ⟨(z R).edges,(z R).index,(z R).sub,(z R).acyclic,eq R,(z R).belongs,
+      fun U hu => by rw [eq]; exact (z R).covered U hu,(z R).source,(z R).fromEdit,(z R).once⟩
+  refine ⟨a,t,⟨⟨⟨⟨ready,?_⟩,hs,ha⟩,?_⟩,hp⟩,?_⟩
+  · exact fun R => (sum_le_sum fun J _ => mul_le_mul_of_nonneg_left
+      ((P.search R).base_le_improved (a.dirs R) (a.pairs.earlier R) J)
+      (d.positive R.level).le).trans (h R (b.earlier R)).1
+  · intro R
+    rw [postGain,mul_sum]
+    exact (h R (b.earlier R)).1
+  intro R
+  rw [byEnds,eq R]
+  exact (h R (b.earlier R)).2
+
+theorem optimize (L : d.Schedules hx) (hn : 3 ≤ n) (hc : IsMetric c)
+    (full : ∀ R, (L.localPlan R).Full) (W : Schedules.Realized L T) :
+    ∃ P : PriceFamily L (L.quoted (paperChords L)), (∀ R, (P.search R).Bound) ∧
+      ∃ (a : Played P W) (t : a.Tracking), t.Optimized := by
+  obtain ⟨P,hP⟩ := exists_bound (L.quoted (paperChords L)) full
+  exact ⟨P,hP,optimize_for P W hn hc full⟩
+
+theorem packing_region (h : t.Optimized) (R : d.Region) :
+    let C := a.dirs R
+    let G := a.pairs.earlier R
+    let g := C.regionBill G
+    ζ*(R.price*g.unblocked - R.price*g.dPlus) + (Column.B:ℝ)*(R.price*t.events R) ≤
+      t.net R + R.price*(P.search R).previous C G +
+      ζ*(R.price*∑ U ∈ a.centers R, (cutSum x U - 2)) +
+      R.price*∑ J ∈ (L.localPlan R).blocks.blocks, (P.search R).sparseGap C G J := by
+  intro C G g
+  have hs : C.edits G ⊆ (L.localPlan R).ordinary := a.centers_ordinary R
+  have he : ((edited a R).card:ℝ) = ((C.edits G).card:ℝ) :=
+    congrArg Nat.cast (a.center_count R).symm
+  unfold events
+  rw [he,a.centers_eq R]
+  simp only [PriceRun.sparseGap,PriceRun.pendingGap,sub_add_cancel,PriceRun.reduced,RegionalDirections.editExcess,sum_sub_distrib,
+    sum_add_distrib,← mul_sum,← Nat.cast_sum,(L.localPlan R).ord_count hs,
+    (L.localPlan R).ord_sum hs,TestBill.unblocked,
+    g,RegionalDirections.regionBill,TestBill.total,PriceRun.previous,
+    RegionalDirections.preSaving,PriceRun.prior]
+  dsimp only [C,G]
+  linarith only [h.endpoint R]
+
+theorem afterPacking_bound (h : t.Optimized) :
+    t.signedGap ≤ ζ*a.editCost + a.afterPacking := by
+  have hs := sum_le_sum (s := univ) fun R _ => t.packing_region h R
+  simp only [sum_add_distrib,← mul_sum,sum_sub_distrib] at hs
+  rw [signedGap,a.plan.unblocked_eq]
+  exact sub_le_iff_le_add'.mpr (by rw [← add_assoc,editCost]; simp only [sum_sub_distrib]; exact hs)
+
+end Tracking
+end Reservations.Grid.PriceFamily.Played
+#print axioms Reservations.Grid.PriceFamily.Played.Tracking.optimize
+#print axioms Reservations.Grid.PriceFamily.Played.Tracking.afterPacking_bound

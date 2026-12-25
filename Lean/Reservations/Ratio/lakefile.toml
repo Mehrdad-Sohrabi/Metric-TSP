@@ -1,0 +1,16 @@
+name = "ReservationProof"
+version = "0.1.0"
+defaultTargets = ["Reservations"]
+
+[[require]]
+name = "RecursiveMetricTSP"
+git = "https://github.com/Mehrdad-Sohrabi/Metric-TSP.git"
+rev = "70eaf8c0efa41eb8492255afe0fe151a3fb720a4"
+
+[[lean_lib]]
+name = "Reservations"
+allowNonModules = true
+
+[[lean_lib]]
+name = "ManuscriptLibrary"
+allowNonModules = true

@@ -1,0 +1,13 @@
+[[lean_lib]]
+name = "AlgorithmExternal"
+roots = []
+globs = ["CslibFrontier.+", "PaperLib.+", "Papers.arxiv_2002_10627.+", "WordRAM.+", "WordRAMCslib.+"]
+allowNonModules = true
+leanOptions = { autoImplicit = false }
+
+[[lean_lib]]
+name = "AlgorithmMetricTSP"
+roots = []
+globs = ["MetricTSP.+"]
+allowNonModules = true
+leanOptions = { autoImplicit = false, relaxedAutoImplicit = false }

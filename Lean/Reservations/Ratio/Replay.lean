@@ -1,0 +1,67 @@
+import Lean.CoreM
+import Lean.Replay
+
+/-!
+Recheck the mathematical declarations in the listed modules against the union of
+their external imports. Each working module is a traditional, single-part .olean.
+The script fails if any working module is already imported by the base environment.
+-/
+open Lean
+
+unsafe def main : IO Unit := do
+  initSearchPath (← findSysroot)
+  let names := ((← IO.FS.readFile "AuditModules.txt").splitOn "\n").filterMap fun s =>
+    if s.isEmpty then none else some s.toName
+  let selected : NameSet := names.foldl (fun acc n => acc.insert n) ∅
+  if names.length != 5334 || selected.toList.length != names.length then
+    throw <| IO.userError "The list of 5334 modules is incomplete or contains duplicates"
+  let mut seen : NameSet := ∅
+  let mut base := #[]
+  let mut added : Std.HashMap Name ConstantInfo := {}
+  let mut variants := 0
+  let mut count := 0
+  let mut skip := 0
+  for n in names do
+    let file ← findOLean n
+    if ← (OLeanLevel.private.adjustFileName file).pathExists then
+      throw <| IO.userError s!"Multi-part module not supported: {n}"
+    let parts ← readModuleDataParts #[file]
+    let some (md, _) := parts[0]? | throw <| IO.userError s!"Cannot read {n}"
+    for imp in md.imports do
+      unless selected.contains imp.module || seen.contains imp.module do
+        seen := seen.insert imp.module
+        base := base.push imp
+    for name in md.constNames, ci in md.constants do
+      count := count + 1
+      if ci.isPartial || ci.isUnsafe then skip := skip + 1
+      if let some old := added[name]? then
+        unless old == ci do
+          -- Equation lemmas can be generated independently in two imports.
+          -- Check both proofs. A fresh name keeps the second declaration
+          -- from shadowing the first while preserving its exact proof term.
+          match old, ci with
+          | .thmInfo a, .thmInfo b =>
+            unless a.name == b.name && a.type == b.type &&
+                a.levelParams == b.levelParams && a.all == b.all do
+              throw <| IO.userError s!"Different theorem types for {name}"
+            let fresh := Name.num (Name.str name "_replayedVariant") variants
+            if added.contains fresh then throw <| IO.userError s!"Duplicate {fresh}"
+            let alt := ConstantInfo.thmInfo { b with name := fresh, all := [fresh] }
+            added := added.insert fresh alt
+            IO.println s!"Included alternate proof of {name} from {n} as {fresh}."
+            variants := variants + 1
+            continue
+          | _, _ => throw <| IO.userError s!"Inconsistent duplicate {name}"
+      added := added.insert name ci
+  let (_, state) ← importModulesCore base |>.run
+  let env ← finalizeImport state base {} 0 false false (isModule := true)
+  for n in env.header.moduleNames do
+    if selected.contains n then throw <| IO.userError s!"Target already loaded: {n}"
+  IO.println s!"Loaded {names.length} modules with {count} declarations and {added.size - variants} unique names. Extra proof variants: {variants}."
+  IO.println s!"External direct imports: {base.size}. Unsafe or partial entries skipped by Lean replay: {skip}."
+  (← IO.getStdout).flush
+  let checked ← env.toKernelEnv.replay added
+  for (n, ci) in added do
+    unless ci.isPartial || ci.isUnsafe do
+      if (checked.find? n).isNone then throw <| IO.userError s!"Missing declaration: {n}"
+  IO.println "Kernel replay succeeded."

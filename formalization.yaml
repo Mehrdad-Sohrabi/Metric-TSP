@@ -50,25 +50,25 @@ status:
   axioms: ["propext", "Classical.choice", "Quot.sound"]
   main_results:
     - declaration: "RecursiveTSP.subtour_integrality_ratio"
-      file: "RecursiveTSP/Main.lean"
+      file: "Lean/Original/RecursiveTSP/Main.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       literature_dependencies: []
     - declaration: "RecursiveTSP.metric_tsp_tour_bound"
-      file: "RecursiveTSP/Main.lean"
+      file: "Lean/Original/RecursiveTSP/Main.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       literature_dependencies: []
     - declaration: "RecursiveTSP.metric_tsp_opt_bound"
-      file: "RecursiveTSP/Main.lean"
+      file: "Lean/Original/RecursiveTSP/Main.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       literature_dependencies: []
     - declaration: "PaperAudit.permutation_tour_bound"
-      file: "Solution.lean"
+      file: "Lean/Original/Solution.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
-      comparator_config: "comparator.json"
+      comparator_config: "Lean/Original/comparator.json"
       literature_dependencies: []
 
 automation:
@@ -78,9 +78,6 @@ automation:
       framework: "ChatGPT and Codex"
       tool_setup: >-
         Lean 4.36.0 with Mathlib and TSPGap pinned in the Lake manifest.
-  notes: >-
-    The authors developed the mathematical argument with assistance from the
-    listed models. ChatGPT and Codex agents worked on the Lean formalization.
 
 fidelity:
   divergences: >-

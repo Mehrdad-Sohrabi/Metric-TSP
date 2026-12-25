@@ -2052,33 +2052,50 @@ combine double-edge deletion with the optimization over join
 polytopes used for graphic TSP in~\cite{GST26}.
 
 \section*{Acknowledgements}
-\noindent\textbf{AI methodology.}
+\begingroup\small
+\noindent\textbf{Contributions and use of AI.}
+The authors developed the underlying approach of combining the maximum-entropy
+spanning-tree sampling method of Karlin, Klein and Oveis Gharan
+(KKO)~\cite{KKOG21} with the deletion of doubled edges, drawing on their
+earlier work on removable systems for graphic TSP~\cite{GST26}. The authors
+also introduced recursive removal, which provides a systematic way to
+determine which doubled edges can be deleted together and which reconnections
+are needed to restore connectivity.
 
-The main approach of combining maximum-entropy spanning-tree
-sampling with the deletion of doubled edges is due to the
-authors, drawing on their work on removable systems for graphic
-TSP~\cite{GST26}. The authors also proposed using recursive
-removal to construct removable systems, reserving tree edges
-before finding the join, and treating the near-integral case
-separately when the deletion procedures fail to yield the
-desired improvement.
+Another major contribution of the authors was the idea of reserving tree edges
+before parity correction, allowing the join itself to restore connectivity.
+This reservation principle underlies the approximation guarantee obtained in
+this work.
 
-The authors used OpenAI's ChatGPT (GPT-6 Astra, GPT-6.2,
-and GPT-6.3) extensively in developing the algorithms and
-their analysis. In particular, ChatGPT contributed to the
-development of the two procedures for choosing reserved edges
-described in Sections~\ref{sec:exterior} and~\ref{sec:removal},
-the use of the hierarchy induced by Kruskal's algorithm,
-and the reduction to the near-integral case. It also developed
-substantial parts of the mathematical arguments and optimized
-the quantitative estimates leading to the approximation
-guarantee in Theorem~\ref{thm:main}.
+The authors developed the complete bounded-weight strategy for shortest-path
+metrics of graphs with edge lengths in $[1,\beta]$. They showed that when the
+subtour LP solution is sufficiently far from integral, their construction
+yields a uniform improvement over $3/2$ for every fixed $\beta$.
 
-AI tools were also used to check the proofs and to draft
-and revise the manuscript.
+With the assistance of OpenAI's ChatGPT, particularly GPT-6, GPT-6.2 and GPT-6.3, the
+authors extended this strategy to arbitrary metrics using the hierarchy of
+components formed by Kruskal's algorithm. ChatGPT contributed substantially to
+developing the two reservation procedures of Sections~\ref{sec:exterior}
+and~\ref{sec:removal} based on the authors' original principle, analyzing the
+nearly integral case and refining the quantitative estimates, ultimately
+obtaining an improvement of $10^{-7}$ over $3/2$ in Theorem~\ref{thm:main}.
 
-\noindent\textbf{Lean formalization.}\par
-Our Lean proof builds on \href{https://doi.org/10.5281/zenodo.23341600}{\texttt{TSPGap}}. We thank Troy Lee for developing the library and formalizing Song's integrality-gap bound~\cite{Song26}, and Mahdi JafariRaviz for \href{https://github.com/mahdi-jfri/tcs-formalizations/tree/de5f8b803154097eba0df93ef1b5318edfb684fb/TSPGap}{porting the library to Lean~4.36}.
+ChatGPT and Codex agents wrote the Lean formalization and assisted with
+verification and exposition.
+
+\medskip
+\noindent\textbf{Lean formalization.}
+We thank Troy Lee for the
+\href{https://doi.org/10.5281/zenodo.23341600}{\texttt{TSPGap} formalization},
+which includes
+\href{https://github.com/mahdi-jfri/tcs-formalizations/blob/de5f8b803154097eba0df93ef1b5318edfb684fb/TSPGap/SongEndToEnd.lean}{his Lean proof of Song's integrality-gap bound}~\cite{Song26},
+and Mahdi JafariRaviz for
+\href{https://github.com/mahdi-jfri/tcs-formalizations/tree/de5f8b803154097eba0df93ef1b5318edfb684fb/TSPGap}{the Lean~4.36 port used in this project}.
+We use their work on the subtour LP, spanning trees, odd joins and
+maximum-entropy sampling. Our vertex-splitting proof adapts
+\href{https://github.com/mahdi-jfri/tcs-formalizations/blob/de5f8b803154097eba0df93ef1b5318edfb684fb/TSPGap/Split.lean}{Lee's reduction}
+to preserve equal incidences.\par
+\endgroup
 %% ---------- begin refs.tex ----------
 \bibliographystyle{alpha}
 \bibliography{references}

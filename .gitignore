@@ -1,5 +1,5 @@
 # Lean and Lake
-/.lake/
+.lake/
 *.olean
 *.olean.*
 *.ilean

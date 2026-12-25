@@ -4,13 +4,36 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Proofs to verify
+        required: true
+        type: choice
+        options: [original, ratio, algorithm, all]
+        default: original
 permissions:
   contents: read
 concurrency:
-  group: lean-${{ github.ref }}
-  cancel-in-progress: true
+  group: lean-${{ github.ref }}-${{ github.event_name }}-${{ inputs.target }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 jobs:
+  sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check both source trees and the original numerical bounds
+        run: |
+          python3 scripts/check_release.py
+          python3 Lean/Original/verification/check_constants.py
   proof:
+    needs: sources
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'original' || inputs.target == 'all' || !inputs.target))
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
@@ -19,15 +42,18 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Check sources and exact arithmetic
+      - name: Make room for Mathlib and the kernel replay
+        if: runner.environment == 'github-hosted' && runner.os == 'Linux'
         run: |
-          python3 scripts/check_release.py
-          python3 verification/check_constants.py
+          # Only remove unused SDKs from this disposable GitHub VM.
+          sudo rm -rf -- /usr/local/lib/android/sdk /usr/share/dotnet /usr/local/.ghcup /opt/ghc
+          df -h "$RUNNER_TEMP"
       - name: Build with the pinned Lean toolchain
         env:
           MATHLIB_CACHE_DIR: ${{ runner.temp }}/mathlib-downloads
         uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
         with:
+          lake-package-directory: Lean/Original
           auto-config: "false"
           build: "true"
           use-mathlib-cache: "true"
@@ -40,6 +66,48 @@ jobs:
           fi
           df -h "$RUNNER_TEMP"
       - name: Check axioms and replay proofs
+        working-directory: Lean/Original
         run: bash check.sh
       - name: Compare the permutation theorem on the isolated hosted runner
+        working-directory: Lean/Original
         run: lake comparator --inadvisably-no-sandbox --config comparator.json
+
+  reservations:
+    needs: sources
+    if: github.event_name == 'workflow_dispatch' && (inputs.target == 'ratio' || inputs.target == 'algorithm' || inputs.target == 'all')
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(inputs.target == 'ratio' && '["Ratio"]' || inputs.target == 'algorithm' && '["Algorithm"]' || '["Ratio","Algorithm"]') }}
+    uses: ./.github/workflows/reservations.yml
+    with:
+      project: ${{ matrix.project }}
+
+  release-notices:
+    name: Link earlier public versions to this release
+    needs: sources
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'Mehrdad-Sohrabi/Metric-TSP' &&
+      github.event.before == '70eaf8c0efa41eb8492255afe0fe151a3fb720a4'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Mark superseded public commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/commits"
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          link="$repo/commit/$GITHUB_SHA"
+          message="## ⚠️ Outdated version
+          This commit has been superseded. **[View the updated main commit]($link)** or [browse the updated paper and Lean proofs]($repo/tree/$GITHUB_SHA)."
+          commits=$(gh api "$api?sha=$PREVIOUS&per_page=100" --jq '.[].sha')
+          for old in $commits; do
+            comments=$(gh api "$api/$old/comments" --paginate --jq '.[].body')
+            if [[ "$comments" != *"$link"* ]]; then
+              gh api "$api/$old/comments" -f body="$message" --jq .html_url
+            fi
+          done

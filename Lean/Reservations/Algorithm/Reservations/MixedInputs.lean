@@ -1,0 +1,50 @@
+import Reservations.MixedData00
+import Reservations.MixedData01
+import Reservations.MixedData02
+import Reservations.MixedData03
+import Reservations.MixedData04
+import Reservations.MixedData05
+import Reservations.MixedData06
+import Reservations.MixedData07
+import Reservations.MixedData08
+import Reservations.MixedData09
+import Reservations.MixedData10
+import Reservations.MixedData11
+import Reservations.MixedData12
+import Reservations.MixedData13
+import Reservations.MixedData14
+import Reservations.MixedData15
+import Reservations.MixedData16
+import Reservations.MixedData17
+import Reservations.MixedData18
+import Reservations.MixedData19
+import Reservations.MixedData20
+import Reservations.MixedData21
+
+namespace Reservations.Exterior.CertKernel.Mixed
+
+def inputs : List (Spec × Endpoint) := [
+  (spec00, data00),
+  (spec01, data01),
+  (spec02, data02),
+  (spec03, data03),
+  (spec04, data04),
+  (spec05, data05),
+  (spec06, data06),
+  (spec07, data07),
+  (spec08, data08),
+  (spec09, data09),
+  (spec10, data10),
+  (spec11, data11),
+  (spec12, data12),
+  (spec13, data13),
+  (spec14, data14),
+  (spec15, data15),
+  (spec16, data16),
+  (spec17, data17),
+  (spec18, data18),
+  (spec19, data19),
+  (spec20, data20),
+  (spec21, data21)]
+
+end Reservations.Exterior.CertKernel.Mixed

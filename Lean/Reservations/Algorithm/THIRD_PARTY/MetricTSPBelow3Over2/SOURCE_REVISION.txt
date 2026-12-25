@@ -1,0 +1,2 @@
+46e728bc332b8c1226ac46e453ef138f6aeef9f8
+Lean source, package configuration, README and license extracted from the pinned archive. Other repository materials are omitted.
