@@ -4,7 +4,7 @@
 
 [Paper](paper/main.pdf) · [LaTeX source](paper/main.tex) · [Theorem statement](Challenge.lean) · [Proof guide](RecursiveTSP/README.md) · [Verification](#checking-the-result)
 
-[Karlin, Klein and Oveis Gharan](https://arxiv.org/abs/2007.01409) (KKO) gave the first randomized algorithm for general metric TSP with approximation ratio $3/2-\varepsilon$ for some $\varepsilon>10^{-36}$. [Gurvits, Klein and Leake](https://doi.org/10.4230/LIPIcs.ICALP.2024.79) refined its analysis to obtain $\varepsilon>10^{-34}$. [Zhao Song](https://www.preprints.org/manuscript/202609.0140/v1) further sharpened the analysis of the KKO algorithm, obtaining $\varepsilon>2.05522\times 10^{-30}$.
+[Karlin, Klein and Oveis Gharan](https://arxiv.org/abs/2007.01409) (KKO) gave the first randomized algorithm for general metric TSP with approximation ratio $3/2-\varepsilon$ for some $\varepsilon>10^{-36}$. [Gurvits, Klein and Leake](https://doi.org/10.4230/LIPIcs.ICALP.2024.79) refined their analysis to obtain $\varepsilon>10^{-34}$. [Zhao Song](https://www.preprints.org/manuscript/202609.0140/v1) further sharpened the analysis of the KKO algorithm, obtaining $\varepsilon>2.05522\times 10^{-30}$.
 
 We obtain an approximation ratio of $3/2-10^{-7}$ with a different algorithm. Our two deletion procedures set aside selected edges before parity correction and incorporate the cost of restoring connectivity into the choice of the join. We retain the KKO tour as a candidate and analyze it in the nearly integral case.
 
